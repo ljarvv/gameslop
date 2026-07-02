@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- NOTE: no maximum-scale lock — we WANT pinch-zoom/magnify to change DPR so the bug shows -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPR-Coupled Pong (stress test)</title>
+<style>
+  /* Fill the frame; the canvas stretches to its container so resize fires constantly. */
+  html, body { margin: 0; height: 100%; background: #14110f; overflow: hidden;
+    font-family: "JetBrains Mono", ui-monospace, monospace; color: #e8e2d6; }
+  #wrap { position: fixed; inset: 0; }
+  /* Canvas is sized in CSS to the container; its backing-store px size is set in JS. */
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+  #hint { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%);
+    font-size: 11px; opacity: .55; pointer-events: none; text-align: center; line-height: 1.4; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="hint">Move paddle: drag / mouse / W,S or arrows &nbsp;•&nbsp; first to 5 wins<br>
+  Pinch-zoom or magnify to watch the world OVER-ZOOM (the DPR coupling bug)</div>
+<script>
+(() => {
+  "use strict";
+  // ---- Base pixel-art resolution. The whole game is authored at 320x180. ----
+  const BW = 320, BH = 180;
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+
+  // Live values we recompute on every resize so the readout reflects reality.
+  let scale = 1;      // INTEGER render scale, COUPLED to devicePixelRatio (the bug)
+  let dpr = 1;        // window.devicePixelRatio snapshot
+  let cw = 0, ch = 0; // canvas backing-store pixel size
+
+  // ---- Game state, all in the 320x180 coordinate space ----
+  const PAD_W = 6, PAD_H = 36, BALL = 4;
+  const player = { y: BH / 2 - PAD_H / 2 };
+  const cpu    = { y: BH / 2 - PAD_H / 2 };
+  const ball   = { x: BW / 2, y: BH / 2, vx: 0, vy: 0 };
+  let pScore = 0, cScore = 0, won = null;
+
+  function serve(dir) {
+    ball.x = BW / 2; ball.y = BH / 2;
+    const ang = (Math.random() * 0.8 - 0.4);    // shallow-ish angle
+    const spd = 2.4;
+    ball.vx = Math.cos(ang) * spd * dir;
+    ball.vy = Math.sin(ang) * spd;
+  }
+  serve(Math.random() < 0.5 ? 1 : -1);
+
+  // ---- THE STRESS TEST: render scale is a function of devicePixelRatio. ----
+  // canvas.width/height are set to the *full container in device pixels*, then we
+  // compute an integer scale from that AND multiply by DPR a second time. When the
+  // page is magnified/pinch-zoomed, dpr rises, scale jumps, and the 320x180 world
+  // is drawn far bigger than the viewport — the Carz over-zoom reproduction.
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    // Backing store sized to CSS box * dpr — standard hi-dpi pattern...
+    cw = canvas.width  = Math.max(1, Math.round(rect.width  * dpr));
+    ch = canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    // ...but then scale is ALSO multiplied by dpr — double-counting DPR.
+    scale = Math.max(1, Math.floor(Math.min(cw / BW, ch / BH) * dpr));
+    ctx.imageSmoothingEnabled = false; // crisp pixels
+  }
+  window.addEventListener("resize", resize);
+  // Some browsers fire a resize-like change when zoom alters DPR; also poll DPR.
+  let lastDpr = -1;
+  function watchDpr() {
+    if ((window.devicePixelRatio || 1) !== lastDpr) { lastDpr = window.devicePixelRatio || 1; resize(); }
+    requestAnimationFrame(watchDpr);
+  }
+  resize(); watchDpr();
+
+  // ---- Input: pointer (touch+mouse) drags the paddle; keyboard nudges it. ----
+  // Convert a client Y into base-world Y so control matches whatever the scale is.
+  function toWorldY(clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const drawH = BH * scale;                 // height of the drawn world in device px
+    const offset = (ch - drawH) / 2;          // letterbox offset (world is centered)
+    const devY = (clientY - rect.top) * dpr;  // client -> device px
+    return (devY - offset) / scale;           // device px -> world px
+  }
+  let dragging = false;
+  function aimAt(clientY) {
+    player.y = Math.max(0, Math.min(BH - PAD_H, toWorldY(clientY) - PAD_H / 2));
+  }
+  canvas.addEventListener("pointerdown", e => { dragging = true; canvas.setPointerCapture(e.pointerId); aimAt(e.clientY); });
+  canvas.addEventListener("pointermove", e => { if (dragging) aimAt(e.clientY); });
+  canvas.addEventListener("pointerup",   () => { dragging = false; });
+  canvas.addEventListener("pointercancel", () => { dragging = false; });
+
+  const keys = Object.create(null);
+  addEventListener("keydown", e => {
+    keys[e.key] = true;
+    if (won && (e.key === " " || e.key === "Enter")) restart();
+    if ([" ", "ArrowUp", "ArrowDown"].includes(e.key)) e.preventDefault();
+  });
+  addEventListener("keyup", e => { keys[e.key] = false; });
+  // Tap to restart after a win (touch path).
+  canvas.addEventListener("pointerdown", () => { if (won) restart(); });
+
+  function restart() { pScore = 0; cScore = 0; won = null; player.y = cpu.y = BH/2 - PAD_H/2; serve(Math.random()<0.5?1:-1); }
+
+  // ---- Simulation (fixed-ish; runs in base-world units) ----
+  function step() {
+    if (won) return;
+    // Keyboard movement.
+    const kspd = 3;
+    if (keys["ArrowUp"] || keys["w"] || keys["W"]) player.y -= kspd;
+    if (keys["ArrowDown"] || keys["s"] || keys["S"]) player.y += kspd;
+    player.y = Math.max(0, Math.min(BH - PAD_H, player.y));
+
+    // Simple CPU: ease toward the ball, capped speed so it's beatable.
+    const target = ball.y - PAD_H / 2;
+    cpu.y += Math.max(-2.2, Math.min(2.2, (target - cpu.y) * 0.12));
+    cpu.y = Math.max(0, Math.min(BH - PAD_H, cpu.y));
+
+    // Ball motion + wall bounce.
+    ball.x += ball.vx; ball.y += ball.vy;
+    if (ball.y < BALL/2) { ball.y = BALL/2; ball.vy *= -1; }
+    if (ball.y > BH - BALL/2) { ball.y = BH - BALL/2; ball.vy *= -1; }
+
+    // Paddle collisions (player on left, cpu on right).
+    const px = 8, cx = BW - 8 - PAD_W;
+    if (ball.vx < 0 && ball.x - BALL/2 < px + PAD_W && ball.x > px &&
+        ball.y > player.y && ball.y < player.y + PAD_H) {
+      ball.x = px + PAD_W + BALL/2; ball.vx *= -1.06;
+      ball.vy += ((ball.y - (player.y + PAD_H/2)) / (PAD_H/2)) * 1.5;
+    }
+    if (ball.vx > 0 && ball.x + BALL/2 > cx && ball.x < cx + PAD_W &&
+        ball.y > cpu.y && ball.y < cpu.y + PAD_H) {
+      ball.x = cx - BALL/2; ball.vx *= -1.06;
+      ball.vy += ((ball.y - (cpu.y + PAD_H/2)) / (PAD_H/2)) * 1.5;
+    }
+
+    // Scoring.
+    if (ball.x < -BALL) { cScore++; serve(1); }
+    if (ball.x > BW + BALL) { pScore++; serve(-1); }
+    if (pScore >= 5) won = "YOU WIN";
+    if (cScore >= 5) won = "CPU WINS";
+  }
+
+  // ---- Render: draw the 320x180 world, then blit scaled by `scale`. ----
+  function px(x){ return Math.round(x * scale); } // world -> device px helper
+  function draw() {
+    // Clear full backing store.
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle = "#14110f";
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Center the scaled world (letterbox).
+    const drawW = BW * scale, drawH = BH * scale;
+    const ox = Math.floor((cw - drawW) / 2), oy = Math.floor((ch - drawH) / 2);
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    // Playfield bg.
+    ctx.fillStyle = "#1d1813"; ctx.fillRect(0, 0, drawW, drawH);
+    // Dashed center net.
+    ctx.fillStyle = "#3b332a";
+    for (let y = 0; y < BH; y += 12) ctx.fillRect(px(BW/2 - 1), px(y + 2), Math.max(1,scale*2), px(7)-px(0));
+    // Paddles.
+    ctx.fillStyle = "#7bd16b"; // GameSlop green = player/action
+    ctx.fillRect(px(8), px(player.y), px(PAD_W), px(PAD_H));
+    ctx.fillStyle = "#b08be0"; // cursed purple accent = CPU
+    ctx.fillRect(px(BW-8-PAD_W), px(cpu.y), px(PAD_W), px(PAD_H));
+    // Ball.
+    ctx.fillStyle = "#e8e2d6";
+    ctx.fillRect(px(ball.x - BALL/2), px(ball.y - BALL/2), px(BALL), px(BALL));
+    // Score (chunky pixel-ish via font sized to scale).
+    ctx.fillStyle = "#e8e2d6";
+    ctx.font = (10 * scale) + "px monospace";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText(pScore + "   " + cScore, px(BW/2), px(6));
+
+    if (won) {
+      ctx.fillStyle = "rgba(20,17,15,0.7)";
+      ctx.fillRect(0, 0, drawW, drawH);
+      ctx.fillStyle = won === "YOU WIN" ? "#7bd16b" : "#b08be0";
+      ctx.font = (16 * scale) + "px monospace";
+      ctx.fillText(won, px(BW/2), px(BH/2 - 14));
+      ctx.fillStyle = "#e8e2d6"; ctx.font = (7 * scale) + "px monospace";
+      ctx.fillText("tap / space to replay", px(BW/2), px(BH/2 + 8));
+    }
+    ctx.restore();
+
+    // ---- Coupling readout (device-px space, top-left) so the bug is visible. ----
+    ctx.fillStyle = "#ffd166";
+    ctx.font = "12px monospace";
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText("DPR: " + dpr.toFixed(3), 6, 6);
+    ctx.fillText("canvas: " + cw + " x " + ch + " px", 6, 22);
+    ctx.fillText("scale: " + scale + "  (=floor(min(w/" + BW + ",h/" + BH + ")*DPR))", 6, 38);
+    ctx.fillText("world drawn: " + drawW + " x " + drawH + " px", 6, 54);
+  }
+
+  // ---- Main loop ----
+  function loop() { step(); draw(); requestAnimationFrame(loop); }
+  loop();
+})();
+</script>
+</body>
+</html>

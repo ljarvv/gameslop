@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- viewport so mobile reports real pixel sizes; no user-scaling so drags don't zoom -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Slop Drop — portrait dodge</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14110d; overflow: hidden; }
+  /* The container fills the viewport; the canvas is sized from ITS height in JS. */
+  #wrap {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    /* faint grimy-arcade vignette */
+    background-image: radial-gradient(120% 80% at 50% 0%, #211a12 0%, #14110d 70%);
+    touch-action: none;            /* we handle all pointer gestures ourselves */
+  }
+  canvas {
+    display: block;
+    background: #0d0b07;
+    border-radius: 10px;
+    box-shadow: 0 0 0 2px #2c2418, 0 14px 40px rgba(0,0,0,.6);
+    cursor: pointer;
+    touch-action: none;
+  }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<script>
+(() => {
+  "use strict";
+  const wrap = document.getElementById("wrap");
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  const ASPECT = 9 / 16; // portrait: width / height
+
+  // Logical (CSS-pixel) play-field size — updated by fit() on every resize.
+  let W = 0, H = 0;
+
+  // ---- FLUID 9:16 SIZING -------------------------------------------------
+  // Derive size from the CONTAINER HEIGHT first (tall centered column):
+  // height fills the container, width = height * 9/16. Only if that column
+  // is wider than the container do we clamp to width and derive height.
+  // The backing buffer is REBUILT to match every resize -> detected as FLUID.
+  function fit() {
+    const availH = wrap.clientHeight;
+    const availW = wrap.clientWidth;
+
+    // Height-first: full height, width = height * 9/16.
+    let dispH = availH;
+    let dispW = dispH * ASPECT;
+    // If that column is too wide for the container, clamp to width instead.
+    if (dispW > availW) {
+      dispW = availW;
+      dispH = dispW / ASPECT;
+    }
+
+    // On-screen (CSS) size.
+    canvas.style.width  = dispW + "px";
+    canvas.style.height = dispH + "px";
+
+    // Backing buffer MUST track the display size (this is what makes it fluid).
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width  = Math.round(dispW * dpr);
+    canvas.height = Math.round(dispH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
+
+    // Logical play-field dimensions used by all game math.
+    W = dispW;
+    H = dispH;
+
+    clampPaddle();
+  }
+  window.addEventListener("resize", fit);
+  window.addEventListener("orientationchange", fit);
+
+  // ---- GAME STATE --------------------------------------------------------
+  let state = "ready";  // "ready" | "play" | "over"
+  let score = 0, best = 0, lives = 3;
+  let items = [];       // falling things: {x,y,r,vy,good}
+  let spawnT = 0;       // countdown (seconds) to next spawn
+  let paddleX = 0.5;    // paddle center as a FRACTION of width (resolution-independent)
+  let last = 0;
+
+  // Sizes are fractions of W/H so play stays fair at any canvas height.
+  const PADDLE_W = 0.26;   // fraction of width
+  const PADDLE_H = 0.022;  // fraction of height
+
+  function paddlePix() {
+    const pw = PADDLE_W * W, ph = PADDLE_H * H;
+    return { w: pw, h: ph, x: paddleX * W - pw / 2, y: H - ph - H * 0.04 };
+  }
+  function clampPaddle() {
+    const half = PADDLE_W / 2;
+    paddleX = Math.max(half, Math.min(1 - half, paddleX));
+  }
+
+  function reset() {
+    state = "play"; score = 0; lives = 3; items = []; spawnT = 0; paddleX = 0.5;
+  }
+
+  function spawn() {
+    const r = (0.03 + Math.random() * 0.02) * W;      // radius scales with width
+    const good = Math.random() < 0.72;                 // mostly collectibles
+    const x = r + Math.random() * (W - 2 * r);
+    // Speed scales with height + climbs slowly with score for difficulty.
+    const vy = (0.22 + Math.random() * 0.12 + Math.min(score, 40) * 0.004) * H;
+    items.push({ x, y: -r, r, vy, good });
+  }
+
+  // ---- UPDATE ------------------------------------------------------------
+  function step(dt) {
+    if (state !== "play") return;
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = Math.max(0.35, 0.95 - score * 0.01); }
+
+    const pad = paddlePix();
+    for (const it of items) {
+      it.y += it.vy * dt;
+      // Collision: circle vs paddle rectangle (only near the paddle row).
+      if (it.y + it.r >= pad.y && it.y - it.r <= pad.y + pad.h &&
+          it.x >= pad.x - it.r && it.x <= pad.x + pad.w + it.r) {
+        if (it.good) { score += 1; if (score > best) best = score; }
+        else { lives -= 1; }
+        it.dead = true;
+      } else if (it.y - it.r > H) {
+        it.dead = true; // off the bottom: missed (no penalty for letting bad fall)
+      }
+    }
+    items = items.filter(i => !i.dead);
+    if (lives <= 0) { state = "over"; best = Math.max(best, score); }
+  }
+
+  // ---- RENDER ------------------------------------------------------------
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle lane gradient backdrop.
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#15120c"); g.addColorStop(1, "#0a0906");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    // Falling items.
+    for (const it of items) {
+      ctx.beginPath();
+      ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
+      ctx.fillStyle = it.good ? "#7CE38B" : "#B57BE0"; // green good / cursed-purple bad
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, it.r * 0.12);
+      ctx.strokeStyle = it.good ? "#3f8a4a" : "#6c3e95";
+      ctx.stroke();
+    }
+
+    // Paddle.
+    const pad = paddlePix();
+    ctx.fillStyle = "#F5E9C8";
+    roundRect(pad.x, pad.y, pad.w, pad.h, pad.h / 2);
+    ctx.fill();
+
+    // HUD — font scales with width.
+    const fs = Math.max(12, W * 0.05);
+    ctx.fillStyle = "#F5E9C8";
+    ctx.font = "600 " + fs + "px system-ui, sans-serif";
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.fillText("Score " + score, W * 0.05, H * 0.03);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#B57BE0";
+    ctx.fillText("♥".repeat(Math.max(0, lives)), W * 0.95, H * 0.03);
+
+    if (state !== "play") overlay();
+  }
+
+  function overlay() {
+    ctx.fillStyle = "rgba(8,7,5,.74)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7CE38B";
+    const t = Math.max(18, W * 0.10);
+    ctx.font = "700 " + t + "px system-ui, sans-serif";
+    ctx.fillText(state === "ready" ? "SLOP DROP" : "GAME OVER", W / 2, H * 0.34);
+
+    ctx.fillStyle = "#F5E9C8";
+    const s = Math.max(12, W * 0.045);
+    ctx.font = "500 " + s + "px system-ui, sans-serif";
+    if (state === "over") {
+      ctx.fillText("Score " + score + "   Best " + best, W / 2, H * 0.46);
+    }
+    ctx.fillText("Catch green ●  dodge purple ●", W / 2, H * 0.55);
+    ctx.fillText("Drag / Arrows / A,D to move", W / 2, H * 0.60);
+    ctx.fillStyle = "#B57BE0";
+    ctx.fillText("Tap or press Space", W / 2, H * 0.68);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ---- LOOP --------------------------------------------------------------
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - last) / 1000 || 0); // clamp big gaps (tab switch)
+    last = ts;
+    keyMove(dt);
+    step(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---- INPUT -------------------------------------------------------------
+  function startOrRestart() {
+    if (state !== "play") reset();
+  }
+
+  // Move paddle to a pointer/touch x within the canvas (uses CSS rect).
+  function pointTo(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    paddleX = (clientX - rect.left) / rect.width;
+    clampPaddle();
+  }
+
+  let dragging = false;
+  // Pointer events cover mouse + touch + pen in one path.
+  canvas.addEventListener("pointerdown", (e) => {
+    if (state !== "play") { startOrRestart(); return; }
+    dragging = true; pointTo(e.clientX);
+    if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (dragging && state === "play") { pointTo(e.clientX); e.preventDefault(); }
+  });
+  const endDrag = () => { dragging = false; };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  // Keyboard: arrows / A,D to move (held), Space to start/restart.
+  const keys = {};
+  window.addEventListener("keydown", (e) => {
+    if (e.key === " " || e.code === "Space") { startOrRestart(); e.preventDefault(); }
+    keys[e.key.toLowerCase()] = true;
+  });
+  window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+
+  // Apply held keys each frame (frame-rate aware so it's fair on any device).
+  function keyMove(dt) {
+    if (state !== "play") return;
+    const speed = 1.2; // fractions of width per second
+    if (keys["arrowleft"]  || keys["a"]) paddleX -= speed * dt;
+    if (keys["arrowright"] || keys["d"]) paddleX += speed * dt;
+    clampPaddle();
+  }
+
+  // ---- GO ----------------------------------------------------------------
+  fit();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

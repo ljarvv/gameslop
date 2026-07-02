@@ -1,0 +1,6354 @@
+/* ============================================================
+   GAMESLOP design system
+   Mood: dim, grimy cafeteria/arcade canteen. Dark, not flat black.
+   Expressive in brand moments, calm in data areas.
+   ============================================================ */
+
+:root {
+  /* palette */
+  --bg: #14160e;
+  --card: #20241a;
+  --card-raised: #272c20;
+  --border: #343a28;
+  --text: #ece7d6;
+  --text-dim: #a8a796;
+  --slop: #bcd23b;          /* primary accent: ooze green */
+  --slop-deep: #93a82c;
+  --vermilion: #f0512e;     /* active-vote */
+  --cursed: #a855f7;        /* cursed react: purple */
+  --silver: #c9ccba;        /* secondary / medals */
+  --mythic: #ff2d46;        /* mythic rarity: glowing red (cooler/purer than --vermilion) */
+  --ink: #14160e;           /* dark text on green */
+
+  /* type */
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-ui: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+
+  /* rhythm */
+  --radius: 10px;
+  --radius-lg: 16px;
+  --header-h: 56px;
+
+  /* Fibonacci / φ-derived spacing scale — each step ≈1.618× the last. The feed
+     card gap uses --sp-3 (21px). */
+  --sp-1: 8px;
+  --sp-2: 13px;
+  --sp-3: 21px;
+  --sp-4: 34px;
+  --sp-5: 55px;
+
+  /* House divider language — ONE source of truth (see design-playbook "Card action
+     zone"). `--divider-soft` is the soft vertical hairline: a 1px line that's
+     bright at its center and dissolves at the caps (apply as a `background` on a
+     1px-wide element/pseudo). `--seam-line` is the horizontal seam color: a hairline
+     a touch softer than --border, paired with a `inset 0 1px 0 rgba(255,255,255,.05)`
+     specular cap on whichever element carries the border-top, for the machined look. */
+  --divider-soft: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(255, 255, 255, 0.18) 45%,
+    rgba(255, 255, 255, 0.18) 55%,
+    transparent
+  );
+  --seam-line: color-mix(in srgb, var(--border) 65%, var(--card));
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  /* Always reserve the scrollbar gutter so switching between a tall view and a
+     short one (e.g. Games ↔ Creators) never changes the page width — keeps the
+     centered layout from shifting sideways. */
+  scrollbar-gutter: stable;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  /* Atmospheric grimy-arcade backdrop behind all content, fixed so the scene stays
+     put while the feed scrolls. Falls back to the base color if the image is missing,
+     so nothing breaks before public/bg.png exists. */
+  background-color: var(--bg);
+  background-image: url(/bg.png);
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+/* Cursed energy seeping up from underneath — a slow purple glow pooled at the
+   floor and bottom corners, breathing like something alive beneath the slop.
+   It sits behind all content (z-index -1) and the cards are opaque, so the
+   purple only bleeds through the gaps and gutters of the layout: it reads as
+   energy escaping the cracks and crevices, never as a wash over the green. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -40px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      135% 72% at 50% 116%,
+      color-mix(in srgb, var(--cursed) 22%, transparent) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      55% 45% at 6% 104%,
+      color-mix(in srgb, var(--cursed) 14%, transparent) 0%,
+      transparent 62%
+    ),
+    radial-gradient(
+      55% 45% at 94% 104%,
+      color-mix(in srgb, var(--cursed) 14%, transparent) 0%,
+      transparent 62%
+    );
+  animation: cursed-breathe 11s ease-in-out infinite;
+}
+
+@keyframes cursed-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateY(8px) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(0) scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    animation: none;
+    opacity: 0.8;
+    transform: none;
+  }
+}
+
+/* subtle film grain over everything */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input {
+  font-family: inherit;
+}
+
+a {
+  color: var(--slop);
+}
+
+#root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ============================================================
+   Header
+   ============================================================ */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: color-mix(in srgb, var(--bg) 88%, black);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--border);
+}
+
+.site-header__inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 12px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  grid-template-areas:
+    'brand serve account'
+    'nav   nav   nav';
+  align-items: center;
+  gap: 4px 10px;
+}
+
+@media (min-width: 640px) {
+  .site-header__inner {
+    grid-template-columns: auto 1fr auto auto;
+    grid-template-areas: 'brand nav serve account';
+    gap: 18px;
+    padding: 0 20px;
+  }
+}
+
+/* --- wordmark: GAME + rotated green SLOP sticker --- */
+
+.wordmark {
+  grid-area: brand;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  text-decoration: none;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 24px;
+  letter-spacing: 0.01em;
+  line-height: var(--header-h);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.wordmark__slop {
+  display: inline-block;
+  background: var(--slop);
+  color: var(--ink);
+  padding: 1px 7px 2px;
+  border-radius: 6px;
+  transform: rotate(-3.5deg) translateY(-1px);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.45);
+  margin-left: 3px;
+  line-height: 1.15;
+}
+
+.wordmark:hover .wordmark__slop {
+  transform: rotate(-1deg) translateY(-2px);
+  transition: transform 140ms ease;
+}
+
+.wordmark__slopling {
+  margin-right: 7px;
+}
+
+/* On phones the wordmark alone carries the brand — dropping the mascot keeps
+   the top row (brand · Serve · account) from overflowing on narrow screens.
+   Scoped under .wordmark to outrank the base .slopling display rule. */
+@media (max-width: 480px) {
+  .wordmark .wordmark__slopling {
+    display: none;
+  }
+}
+
+/* --- GameSlop wordmark: cream "Game" + green "Slop" with a slime drip --- */
+.gs-wm {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.004em;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: baseline;
+}
+.gs-wm-game {
+  color: var(--text);
+}
+.gs-wm-slop {
+  position: relative;
+  display: inline-block;
+  color: var(--slop);
+  margin-left: 0.02em;
+}
+/* The drip hangs off the bottom-right of "Slop" (under the "op"), tucked up 0.2em so its flat
+   tops meet the letter bottoms seamlessly; sized in em so it tracks the wordmark. */
+.gs-wm-drip {
+  position: absolute;
+  right: 0.03em;
+  top: calc(100% - 0.28em);
+  height: 0.72em;
+  width: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* --- Slopling mascot sprite (smooth illustration, optional steps() animation) --- */
+.slopling {
+  display: inline-block;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  /* The mascot is a high-res anti-aliased illustration (144px source cells) that
+     always renders smaller (46–96px), i.e. a downscale. `pixelated` would force
+     nearest-neighbour sampling, dropping ~half the pixels and keeping DIFFERENT
+     ones each frame as the body shifts sub-pixel — that crawl reads as choppy.
+     `auto` (smooth bilinear) anti-aliases the downscale so the 36-frame walk
+     stays clean. (Only switch back to pixelated if a genuine low-res pixel-art
+     pose is ever added.) */
+  image-rendering: auto;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+@keyframes slopling-play {
+  to {
+    background-position-x: var(--slopling-end);
+  }
+}
+
+/* Grid sheets only: advance one ROW per completed X cycle (phase-locked in the
+   component so the walk reads row-major). Single-row strips never use this. */
+@keyframes slopling-play-y {
+  to {
+    background-position-y: var(--slopling-end-y);
+  }
+}
+
+/* Transform-based life layered on top of the sprite strip: the mascot springs
+   onto the counter (entrance) and gently breathes (bob). Origin at the feet so
+   the squash reads as weight. Killed under reduced-motion by the guard below. */
+.slopling--anim {
+  transform-origin: bottom center;
+}
+
+@keyframes slopling-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slopling-bob {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-3px) scaleY(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slopling {
+    animation: none !important;
+    background-position: 0 0 !important;
+  }
+}
+
+/* --- Games / Creators toggle --- */
+
+.section-toggle {
+  grid-area: nav;
+  display: inline-flex;
+  align-self: center;
+  justify-self: start;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  margin-bottom: 8px;
+  gap: 2px;
+}
+
+@media (min-width: 640px) {
+  .section-toggle {
+    margin-bottom: 0;
+  }
+}
+
+.section-toggle button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  border-radius: 999px;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.section-toggle button:hover {
+  color: var(--text);
+}
+
+.section-toggle button[aria-pressed='true'] {
+  background: var(--slop);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* --- buttons --- */
+
+.btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 14px;
+  transition: transform 100ms ease, filter 120ms ease, background 120ms ease;
+}
+
+.btn:hover {
+  filter: brightness(1.12);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--serve {
+  grid-area: serve;
+  background: var(--slop);
+  border-color: var(--slop-deep);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 0 var(--slop-deep);
+  white-space: nowrap;
+}
+
+.btn--serve:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--slop-deep);
+}
+
+.btn--serve:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--slop-deep);
+}
+
+.btn--ghost {
+  background: transparent;
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn--discord {
+  background: #5865f2;
+  border-color: #4752c4;
+  color: #fff;
+}
+
+.btn--google {
+  background: var(--text);
+  border-color: var(--silver);
+  color: var(--ink);
+}
+
+/* --- account area --- */
+
+.account-area {
+  grid-area: account;
+  display: flex;
+  align-items: center;
+  height: var(--header-h);
+  position: relative;
+}
+
+.avatar-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px 4px 4px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  max-width: 180px;
+}
+
+.avatar-chip:hover {
+  border-color: var(--slop);
+}
+
+.avatar-chip__img,
+.avatar-chip__fallback {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.avatar-chip__img {
+  object-fit: cover;
+}
+
+.avatar-chip__fallback {
+  background: var(--slop);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.avatar-chip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .avatar-chip__name {
+    display: none;
+  }
+}
+
+.avatar-chip {
+  text-decoration: none;
+}
+
+.btn--danger-text {
+  color: var(--vermilion);
+}
+
+/* ============================================================
+   Auth modal
+   ============================================================ */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(10, 11, 7, 0.72);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  animation: modal-fade 150ms ease;
+}
+
+/* Everything rendered through the shared <Modal> shell gets this entrance, the
+   body scroll-lock, and (on phones) a slide-up bottom sheet — for free. */
+.modal-overlay > [role='dialog'] {
+  animation: modal-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+@keyframes modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modal-pop {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 480px) {
+  .modal-overlay {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .modal-overlay > [role='dialog'] {
+    max-width: none;
+    width: 100%;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    animation: modal-sheet 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes modal-sheet {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay,
+  .modal-overlay > [role='dialog'] {
+    animation: none;
+  }
+}
+
+.auth-modal {
+  width: 100%;
+  max-width: 380px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 22px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  position: relative;
+}
+
+.auth-modal__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 20px;
+  line-height: 1;
+  padding: 6px;
+  border-radius: 6px;
+}
+
+.auth-modal__close:hover {
+  color: var(--text);
+  background: var(--card-raised);
+}
+
+.auth-modal h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+
+.auth-modal__sub {
+  color: var(--text-dim);
+  font-size: 13.5px;
+  margin: 0 0 18px;
+}
+
+.auth-modal__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 14px 0;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.field-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+
+.text-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 14px;
+  padding: 9px 12px;
+  outline: none;
+}
+
+.text-input:focus {
+  border-color: var(--slop);
+}
+
+.auth-note {
+  margin-top: 14px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.auth-error {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--vermilion);
+}
+
+.auth-success {
+  text-align: center;
+  padding: 12px 0 4px;
+}
+
+.auth-success .big {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+
+.config-warning {
+  background: var(--bg);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.config-warning code {
+  color: var(--slop);
+}
+
+/* ============================================================
+   Main / placeholder
+   ============================================================ */
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+/* Full-bleed routes (GameSlop Studio) own the whole viewport — drop the site's centered,
+   max-width content column so the workspace/preview can use the full width. */
+.main--bleed {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+@media (min-width: 640px) {
+  .main {
+    padding: 32px 20px 80px;
+  }
+}
+
+.empty-state {
+  margin-top: 10vh;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.empty-state__tray {
+  font-size: 44px;
+  margin-bottom: 12px;
+}
+
+.empty-state h1,
+.empty-state h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(22px, 5vw, 32px);
+  color: var(--text);
+  margin: 0 0 8px;
+}
+
+.empty-state p {
+  max-width: 420px;
+  margin: 0 auto;
+  font-size: 14.5px;
+}
+
+.empty-state .mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  margin-top: 18px;
+  color: var(--text-dim);
+}
+
+.empty-state--inline {
+  margin-top: 0;
+  padding: 36px 16px;
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.empty-state--inline .empty-state__tray {
+  font-size: 32px;
+  margin-bottom: 6px;
+}
+
+/* ============================================================
+   Profile page
+   ============================================================ */
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.profile-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'avatar id'
+    'actions actions';
+  gap: 16px;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+}
+
+@media (min-width: 640px) {
+  .profile-header {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: 'avatar id actions';
+    padding: 24px;
+  }
+}
+
+.profile-header__avatar {
+  grid-area: avatar;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border);
+}
+
+@media (min-width: 640px) {
+  .profile-header__avatar {
+    width: 96px;
+    height: 96px;
+  }
+}
+
+.profile-header__avatar--fallback {
+  display: grid;
+  place-items: center;
+  background: var(--slop);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 34px;
+}
+
+.profile-header__id {
+  grid-area: id;
+  min-width: 0;
+}
+
+.profile-header__id h1 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(20px, 5vw, 30px);
+  margin: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.profile-header__handle {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--slop);
+  margin-top: 2px;
+}
+
+.profile-header__bio {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--text-dim);
+  max-width: 520px;
+}
+
+.profile-header__actions {
+  grid-area: actions;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+
+/* Showcase: a full-width stats band, then a flair row (trophy cabinet + slopling
+   pen) below. Condensed from the old ten-tile grid so the games rise up the page.
+   .profile + .profile-flair are flex containers, so spacing comes from their gap. */
+.profile-flair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 14px;
+}
+/* The trophy cabinet grows (stays the dominant fixture); the pen holds its basis.
+   On a narrow screen they wrap to full-width rows. */
+.profile-flair .trophy-case {
+  flex: 2 1 320px;
+}
+/* The stats card: two CONGRUENT scoreboards (Creator, Player), each a row of stat
+   cells distributed evenly across the full width and split by faint HUD dividers —
+   a calm video-game scoreboard. The card is the glass tile; rows own the padding so
+   the divider between them spans edge to edge. */
+.stats-band {
+  position: relative; /* anchors the glass-bevel ::after */
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden; /* rows clip to the rounded corners; the Slot Flip reveal stays
+     inside each cell's masked window, so nothing needs to escape the band */
+}
+.stats-row2 {
+  padding: 13px 16px 15px;
+}
+.stats-row2 + .stats-row2 {
+  border-top: 1px solid var(--seam-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.stats-row2__tag {
+  display: block;
+  margin-bottom: 11px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-dim);
+}
+/* Even distribution: six equal columns that compress together as the card narrows;
+   below 600px they reflow to three (two clean rows of 3; dividers off — they only
+   read cleanly in a single row). */
+.stats-cells {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.stat-cell {
+  position: relative; /* anchors the drum window + short divider */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  min-width: 0;
+  text-align: center;
+  /* load-in fade (driven by inline opacity/transform from the count-up effect) */
+  transition: opacity 0.34s ease, transform 0.34s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* Short, soft dividers — flank the number only (not the rolled descriptor below),
+   so the reveal has room. Same house soft-divider as the game card's .react-divider
+   (center-bright, dissolving caps). Hidden in the 3-col reflow (see media query). */
+.stat-cell + .stat-cell::before {
+  content: '';
+  position: absolute;
+  left: -0.5px;
+  top: 4px;
+  height: 24px;
+  width: 1px;
+  background: var(--divider-soft);
+}
+
+/* Slot Flip — on hover/focus the label "drum" rolls up exactly one window-height
+   to reveal the descriptor IN PLACE. The number never moves (zero layout shift),
+   the window is a fixed-height mask, and the descriptor wraps to 2 lines so it
+   stays inside the cell (never crosses a divider). */
+.stat-cell__win {
+  width: 100%;
+  height: 30px;
+  overflow: hidden;
+}
+.stat-cell__drum {
+  display: flex;
+  flex-direction: column;
+  transition: transform 230ms cubic-bezier(0.2, 0.7, 0.2, 1); /* roll out: lift ease */
+}
+.stat-cell:hover .stat-cell__drum,
+.stat-cell:focus-within .stat-cell__drum {
+  transform: translateY(-30px);
+  transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); /* roll in: house spring */
+}
+.stat-cell__desc {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+}
+.stat-cell__desc span {
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 1.22;
+  text-align: center;
+  color: var(--slop); /* the rolled-in descriptor reads in slop green */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.stat-cell:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--slop) 55%, transparent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat-cell__drum { transition: none; } /* instant swap, no roll */
+}
+.stat-cell__value {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(18px, 2.2vw, 24px);
+  line-height: 1;
+  color: var(--text);
+  white-space: nowrap;
+}
+.stat-cell__label {
+  height: 30px; /* a drum face — matches the window height so the roll lands cleanly */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.stat-cell__label svg {
+  flex: none;
+  opacity: 0.85;
+}
+.stats-row2__empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+@media (max-width: 600px) {
+  .stats-cells {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .stat-cell + .stat-cell::before {
+    display: none;
+  }
+}
+
+/* The slopling pen — a lit display CABINET that mirrors the trophy case (its
+   side-by-side neighbour): dark recess, header plaque, green top-glow, a glass pane
+   that sweeps on hover, and a lit ledge the slopling stands on. Own profile only. */
+.slopling-pen {
+  position: relative; /* anchors the glass-bevel ::after + the glass sweep */
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid #3d4430;
+  background: #181b11;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 220ms ease;
+}
+/* Lifts on hover like the trophy case (its plaque is clickable → opens the popup). */
+.slopling-pen:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.6), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.slopling-pen__plaque {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  border-bottom: 1px solid #3d4430;
+  background: linear-gradient(180deg, #272c1c, #1b2014);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  padding: 12px 16px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+}
+.slopling-pen__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 17px;
+  /* Match the trophy case plaque height: its title's 🏆 emoji gives it a taller
+     line-box (~23px) than plain text (~21px), so the pen plaque read 2px shorter —
+     this line-height equalises them. */
+  line-height: 1.35;
+}
+.slopling-pen__plaque .mono-count {
+  transition: color 120ms ease;
+}
+.slopling-pen__plaque:hover .mono-count {
+  color: var(--slop);
+}
+/* Recessed interior, lit green from the top (matches the trophy case). */
+.slopling-pen__interior {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  /* Slim top padding so the (bigger) slopling can fill more of the recess without
+     growing the pen's natural height — paired with the reduced art margin-bottom
+     below, the total vertical space the slopling occupies is unchanged, so the
+     case stays the exact same size as before. */
+  padding: 4px 16px 0;
+  background: radial-gradient(130% 90% at 50% -15%, rgba(188, 210, 59, 0.1), transparent 62%);
+}
+.slopling-pen__glass {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 50%;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(236, 231, 214, 0.08), transparent);
+  transform: skewX(-18deg);
+  transition: left 600ms ease;
+}
+.slopling-pen:hover .slopling-pen__glass {
+  left: 130%;
+}
+/* The slopling stands at the bottom of the recess, on the ledge. It's a button
+   (opens its inspect popup) that lifts on hover like a trophy in the case. */
+.slopling-pen__art {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  /* Shrink to the sprite's width instead of stretching across the whole pen
+     (the interior is a column flex, which would stretch this full-width and make
+     the empty space beside the slopling a hover target). Now only the slopling
+     itself triggers the lift — same as a trophy sizing to its own art. */
+  align-self: center;
+  /* Float the slopling in the recess rather than sitting it on the ledge. An auto
+     top margin (paired with the ledge's auto top margin below) splits the recess's
+     slack evenly, centering the slopling; the fixed bottom margin guarantees a gap
+     above the pedestal. Trimmed from 16→8 to give the bigger slopling its room back
+     (see the interior's reduced top padding) so the pen's height is unchanged. */
+  margin-top: auto;
+  margin-bottom: 8px;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* Lifts on its own hover, compounding on top of the pen's card lift — same
+   feel as a trophy in the case. The slopling sprite is ~2× a trophy's size, so
+   it needs ~2× the px to read as the SAME proportional pop (and to stay visible
+   over its constant idle-walk animation). */
+.slopling-pen__art:hover {
+  transform: translateY(-8px);
+}
+/* Rarity halo behind the featured slopling (subtle for common; pops for rarer). */
+.slopling-pen__halo {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 116px;
+  height: 116px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--halo, rgba(168, 167, 150, 0.3)), transparent 66%);
+  filter: blur(8px);
+  pointer-events: none;
+  transition: transform 200ms ease;
+}
+.slopling-pen__art:hover .slopling-pen__halo {
+  transform: translateX(-50%) scale(1.1);
+}
+/* The sprite must be POSITIONED so it paints ABOVE its absolute, blurred halo.
+   Without this the halo (a positioned element) renders IN FRONT of the static
+   .slopling sprite and washes it out — positioned elements always paint above static
+   ones. Applies everywhere a slopling sits over a halo: the pen, the modal grid, and
+   the modal detail. (Trophies + the locked "?" glyphs already avoid this via relative.) */
+.slopling-pen__art .slopling,
+.slop-card__art .slopling,
+.slop-detail__art .slopling {
+  position: relative;
+  z-index: 1;
+}
+.slopling-pen__ledge {
+  position: relative;
+  z-index: 1;
+  /* Auto top margin pins the ledge to the bottom and pairs with the slopling's
+     auto top margin so the recess slack splits evenly above and below the sprite. */
+  margin-top: auto;
+  height: 16px;
+  background: linear-gradient(180deg, #2e3420, #14160d);
+  border-top: 2px solid rgba(188, 210, 59, 0.3);
+  box-shadow: 0 -9px 20px rgba(0, 0, 0, 0.5);
+}
+
+/* --- Slopling pen popup (the SloplingModal — reuses the .ach-modal chrome) ----
+   Rarity halo tiers mirror the trophy halos so the two systems share a colour
+   language: grey · green · purple · gold · red. */
+.slop-t0 {
+  --halo: rgba(168, 167, 150, 0.3);
+}
+.slop-t1 {
+  --halo: rgba(188, 210, 59, 0.45);
+}
+.slop-t2 {
+  --halo: rgba(168, 85, 247, 0.5);
+}
+.slop-t3 {
+  --halo: rgba(245, 200, 90, 0.6);
+}
+.slop-t4 {
+  --halo: rgba(255, 45, 70, 0.62);
+}
+
+.slop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.slop-card {
+  position: relative;
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1), border-color 160ms ease;
+}
+.slop-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--text) 22%, var(--border));
+}
+.slop-card.is-featured {
+  border-color: var(--slop);
+}
+.slop-card.is-locked {
+  opacity: 0.72;
+}
+.slop-card__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+}
+.slop-card__halo {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--halo, rgba(168, 167, 150, 0.3)), transparent 66%);
+  filter: blur(4px);
+}
+.slop-card.is-locked .slop-card__halo {
+  opacity: 0.4;
+}
+.slop-card__lock {
+  position: relative;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 30px;
+  color: var(--text-dim);
+}
+.slop-card__name {
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.slop-card__rarity {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+.slop-card__badge {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--slop);
+}
+.slop-foot {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* Slopling detail — reuses .ach-detail chrome; just its own big art + halo. */
+.slop-detail__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  margin: 8px auto 12px;
+}
+.slop-detail__halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--halo, rgba(168, 167, 150, 0.3)), transparent 64%);
+  filter: blur(8px);
+}
+/* A locked (mystery) slopling shouldn't draw a bright rarity halo (mirrors the
+   locked achievement detail + the locked grid card). */
+.slop-detail.is-locked .slop-detail__halo {
+  opacity: 0.3;
+}
+.slop-detail__lock {
+  position: relative;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 60px;
+  color: var(--text-dim);
+}
+
+/* Reduced motion: kill the pen/slopling/card lifts, halo scale, and glass sweep —
+   matching how the trophy case goes still. */
+@media (prefers-reduced-motion: reduce) {
+  .slopling-pen__glass {
+    display: none;
+  }
+  .slopling-pen:hover,
+  .slopling-pen__art:hover,
+  .slop-card:hover {
+    transform: none;
+  }
+  .slopling-pen__art:hover .slopling-pen__halo {
+    transform: translateX(-50%);
+  }
+}
+
+/* Inline text button (e.g. "Serve your first →") — reads as a green link, not a chip. */
+.linklike {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--slop);
+  cursor: pointer;
+}
+.linklike:hover {
+  text-decoration: underline;
+}
+
+/* --- Profile section tabs (Served / Favorites / In the kitchen) ----------- */
+.profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+  /* Extra top margin (on top of the .profile 24px gap → 34px) gives the display
+     cases above a touch more breathing room before the tabs begin. */
+  margin-top: 10px;
+  /* Only 4px: the .profile flex gap already adds 24px below the tab divider, so this
+     lands the sort filter ~28px under the divider — matching its 28px gap down to the
+     cards, so the filter sits balanced between the two. */
+  margin-bottom: 4px;
+}
+.profile-tab {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.profile-tab:hover {
+  color: var(--text);
+}
+.profile-tab.is-active {
+  color: var(--text);
+  border-bottom-color: var(--slop);
+}
+.profile-tab .mono-count {
+  font-size: 12px;
+}
+.profile-tab__lock {
+  font-size: 11px;
+  line-height: 1;
+}
+.profile-tab:focus-visible {
+  outline: none;
+  border-radius: 4px 4px 0 0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--slop) 55%, transparent);
+}
+
+/* Screen-reader-only text: keeps each tab panel's heading in the a11y outline
+   without showing it (the visible heading is the tab itself). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Inside a tab the tab IS the heading and the tab bar IS the divider, so the
+   section drops its own top rule + title spacing. Double class so this outranks the
+   later base `.profile-games { border-top }` rule (equal specificity, source order
+   would otherwise win) — without it a redundant second divider shows above the sort
+   filter. */
+.profile-games.profile-games--embedded {
+  border-top: 0;
+  padding-top: 0;
+}
+.profile-games--embedded .profile-games__head {
+  justify-content: flex-end;
+}
+
+/* games section */
+
+.section-heading {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+  margin: 0 0 14px;
+}
+
+.profile-games__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  /* Match the home feed's sort-over-cards breathing room (its filter bar sits 28px
+     above the grid: 16px feed gap + 12px filter margin) so the profile filters
+     aren't cramped against the cards. */
+  margin-bottom: 28px;
+}
+
+.profile-games__head .section-heading {
+  margin: 0;
+}
+
+.mono-count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.games-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 560px) {
+  .games-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 900px) {
+  .games-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* ============================================================
+   Profile content sections — clear separation, headers, badges
+   ============================================================ */
+/* A hairline divider above each content section so they read as distinct. */
+.profile-games {
+  border-top: 1px solid var(--border);
+  padding-top: 26px;
+}
+
+.profile-games .section-heading {
+  font-size: 22px;
+}
+
+.section-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Pill flagging a section's visibility (private drafts, unlisted, removed). */
+.section-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.section-badge--private {
+  color: #e3b341;
+  border-color: color-mix(in srgb, #e3b341 45%, var(--border));
+  background: color-mix(in srgb, #e3b341 10%, var(--bg));
+}
+
+.section-badge--removed {
+  color: var(--vermilion);
+  border-color: color-mix(in srgb, var(--vermilion) 45%, var(--border));
+  background: color-mix(in srgb, var(--vermilion) 10%, var(--bg));
+}
+
+.section-desc {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  max-width: 64ch;
+}
+
+/* "See all / Show fewer" reveal for long card sections. */
+.see-more-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.see-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.see-more:hover {
+  border-color: var(--slop);
+  color: var(--slop);
+  transform: translateY(-1px);
+}
+
+/* game card: gentle zoom + lift + light sweep on hover (brand touch) */
+
+.game-card {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 220ms ease, box-shadow 220ms ease;
+}
+
+/* Management tier (drafts / unlisted / removed): a calm, quiet hover — a gentle
+   lift, a soft neutral border-brighten, layered depth shadow. Deliberately NO
+   green/purple glow and no scale, so these read as your private workspace, not
+   the expressive discovery cards. */
+.game-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--text) 20%, var(--border));
+  box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.55),
+    0 3px 8px rgba(0, 0, 0, 0.3);
+}
+
+.game-card__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.game-card__desc {
+  font-size: 13.5px;
+  color: var(--text-dim);
+  margin-top: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.game-card__chef {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--slop);
+}
+
+/* ============================================================
+   Feed (home)
+   ============================================================ */
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.feed-filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* On the home feed / leaderboard the filters live in their own bar between the
+   blurb and the feed — right-aligned and close to the feed (not stranded up by
+   the title). Profile-section filters (.profile-games .feed-filters) keep their
+   own placement. */
+.feed > .feed-filters {
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+/* Feed / leaderboard header — brand heading + mission blurb, stacked ABOVE the
+   filter bar. The bottom margin gives the text room to breathe over the feed. */
+.feed-head {
+  margin-bottom: 22px;
+}
+
+.feed-head__text {
+  min-width: 0;
+}
+
+.feed-head__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(22px, 4vw, 28px);
+  line-height: 1.1;
+  margin: 0;
+}
+
+.feed-head__blurb {
+  margin: 7px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-dim);
+  max-width: 58ch;
+}
+
+/* --- Genre tags --------------------------------------------------------- */
+/* Editor picker (PreviewPage) — chip multi-select over the controlled vocab. */
+.genre-hint {
+  margin: 2px 0 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.genre-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.genre-chip {
+  font: 600 12.5px/1 var(--font-ui);
+  color: var(--text-dim);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 12px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.genre-chip:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--slop-deep);
+}
+.genre-chip.is-selected {
+  background: var(--slop);
+  border-color: var(--slop);
+  color: var(--ink);
+}
+.genre-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Display chips on cards + the game page — links to the genre landing page. */
+.feed-card__genres,
+.game-detail__genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.feed-card__genres {
+  /* Always present + exactly one row tall (even with zero tags) so a tagless game
+     keeps the same card height as a tagged one — nowrap + clip keeps it to a
+     single row, min-height reserves it when empty. */
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow: hidden;
+  min-height: 26px;
+  margin: 8px 0 0;
+}
+.game-detail__genres {
+  margin: 14px 0 4px;
+}
+.genre-tag {
+  font: 600 12px/1 var(--font-mono);
+  letter-spacing: 0.02em;
+  color: var(--slop);
+  background: color-mix(in srgb, var(--slop) 9%, var(--card-raised));
+  border: 1px solid color-mix(in srgb, var(--slop) 30%, var(--border));
+  border-radius: 999px;
+  padding: 6px 11px;
+  text-decoration: none;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.genre-tag:hover {
+  color: var(--slop);
+  background: color-mix(in srgb, var(--slop) 17%, var(--card-raised));
+  border-color: var(--slop);
+}
+
+/* compact Reddit-style dropdown */
+.filter-dd {
+  position: relative;
+}
+
+.filter-dd__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 12px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.filter-dd__button:hover {
+  border-color: var(--slop);
+}
+
+.filter-dd__label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.filter-dd__value {
+  font-weight: 600;
+}
+
+.filter-dd__caret {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.filter-dd__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  min-width: 160px;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  background: var(--card-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.filter-dd__menu button {
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.filter-dd__menu button:hover {
+  background: var(--card);
+}
+
+.filter-dd__menu button.is-active {
+  color: var(--ink);
+  background: var(--slop);
+  font-weight: 600;
+}
+
+/* feed grid */
+.feed-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-3); /* 21px — one φ step up from 14, more breathing room */
+}
+
+@media (min-width: 600px) {
+  .feed-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 980px) {
+  .feed-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Soft "bloom" entrance shared across the app: elements grow + fade up as they
+   scroll into view (driven by useBloomReveal, which adds .is-revealed) — a calm
+   "settle into place", not a flash. `backwards` fill holds the hidden start
+   state during each item's delay, then releases so the hover lift still works
+   once it lands. Drives .bloom-seq (staggered grids/lists) and .bloom-in (single
+   blocks). transform-origin is centre, so items scale up from smaller and never
+   overlap neighbours. Per-batch stagger (set on --rise-delay by the hook) caps
+   so a big screenful doesn't pile up delay. */
+@keyframes feed-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bloom-seq > *,
+.bloom-in {
+  --rise-delay: 0ms;
+  /* Hidden until scrolled into view — useBloomReveal adds .is-revealed (and sets
+     --rise-delay per reveal batch) so cards bloom as they appear, not unseen at
+     load. Their lazy thumbnails load while hidden and arrive with the bloom. */
+  opacity: 0;
+}
+.bloom-seq > *.is-revealed,
+.bloom-in.is-revealed {
+  opacity: 1;
+  animation: feed-rise 540ms cubic-bezier(0.22, 1, 0.36, 1) var(--rise-delay) backwards;
+}
+
+/* Once the entrance has played (useBloomReveal adds .bloom-done on animationend),
+   settle `animation` to none so the one-shot bloom can't re-run when a hover
+   animation overrides `animation` and is then removed on mouse-out. Lives after
+   .is-revealed (so it wins post-entrance) but before .feed-card:hover (so hover
+   still animates). */
+.bloom-seq > *.bloom-done,
+.bloom-in.bloom-done {
+  animation: none;
+}
+
+/* feed card */
+.feed-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Convex glass surface — an actual top-lit→foot-dark vertical wash (not a flat
+     fill) so the face reads as curved toward the light, like a glossy cartridge.
+     The lighter cap blends into the ::after specular for real glass thickness. */
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--card-raised) 82%, var(--card)) 0%,
+      var(--card) 40%,
+      color-mix(in srgb, var(--bg) 42%, var(--card)) 100%
+    );
+  /* NO css border: a 1px border on a rounded corner notches (sub-pixel AA gap),
+     and on hover that notch showed the dark card background as dark pixels at the
+     neon corners. With box-sizing:border-box the footprint is unchanged; the
+     content now clips to the full radius and the neon outset ring meets it
+     directly. The dark rest contour moves to an inset line on the bevel (::before,
+     below) which renders ABOVE the thumbnail and whose corner notch (if any) shows
+     the bright art, never a dark pixel. */
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  /* Elevation + a FAINT resting cursed-purple aura (matching the floor-haze the
+     card sits in, so the glass edge reads as catching the room's glow even at
+     rest). The volumetric glass FRAME itself is a masked gradient ring drawn by
+     ::before (see below) — NOT the old shared inset-shadow bevel, which the feed
+     card opted out of. Same-hue glow layers as :hover (just lower alpha) so the
+     bloom interpolates cleanly instead of passing through grey. */
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4),
+    0 16px 30px -8px rgba(0, 0, 0, 0.6),
+    0 0 0 1px transparent,
+    0 0 26px -4px transparent,
+    0 0 24px -6px color-mix(in srgb, var(--cursed) 12%, transparent),
+    0 0 44px -4px color-mix(in srgb, var(--cursed) 7%, transparent);
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 220ms ease, box-shadow 220ms ease;
+}
+
+/* ===== SOFT GLASS BEZEL (feed card only) =================================
+   A soft rounded glass edge — gentle, NOT a hard band. Built from large-blur
+   inset glows (not crisp edge lines): a soft white highlight pooling along the
+   top, a soft shadow rounding the foot, and SUBTLE coloured reflections seeping
+   in from the sides — the green slop-glow on the left, the cursed purple on the
+   right. Negative spread keeps each glow hugging its edge so the whole rim reads
+   as one soft bevel that quietly picks up the room light. */
+.feed-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow:
+    /* — DARK CONTOUR: the rest edge line (replaces the old css border) — an inset
+         hairline that defines the rim against bright thumbnails. Above the art, so
+         any corner notch shows bright art, never a dark pixel. */
+    inset 0 0 0 1px rgba(0, 0, 0, 0.42),
+    /* — SOFT LUMINOUS BEVEL: a smooth inner-rim glow ALL the way around, with a
+         gentle, SOFT light catch biased to the top + bottom edges. Lower-contrast
+         and diffuse to match the mockup's soft glass edge. The tight rim + the
+         broad slope below give the two-scale (compound) bevel, both softened. */
+    inset 0 0 9px -2px rgba(255, 255, 255, 0.14),
+    inset 0 4px 7px -4px rgba(255, 255, 255, 0.24),
+    inset 0 -4px 7px -4px rgba(255, 255, 255, 0.2),
+    /* — BROAD SOFT SLOPE (thin) feeding in from the top. */
+    inset 0 9px 16px -12px rgba(255, 255, 255, 0.12),
+    /* — COLOUR REFLECTIONS wrapping ALL the way around: green down the whole left
+         (top-left + bottom-left corners), cursed purple down the whole right. */
+    inset 15px 13px 28px -22px color-mix(in srgb, var(--slop) 38%, transparent),
+    inset 15px -13px 28px -22px color-mix(in srgb, var(--slop) 42%, transparent),
+    inset -15px 13px 28px -22px color-mix(in srgb, var(--cursed) 38%, transparent),
+    inset -15px -13px 28px -22px color-mix(in srgb, var(--cursed) 42%, transparent);
+  transition: box-shadow 220ms ease;
+}
+
+/* Soft inner dome sheen — a gentle white bloom pooled at the top that fades
+   down the face: light passing THROUGH the glass. */
+.feed-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(
+    135% 60% at 50% -12%,
+    rgba(255, 255, 255, 0.09),
+    transparent 56%
+  );
+  transition: opacity 220ms ease;
+}
+
+/* Hover = the card goes LIVE: the bezel reflections brighten a touch while the
+   neon slop-green ring + bloom fade in via the .feed-card:hover box-shadow
+   (below) and the green border. The dome sheen lifts with it. */
+/* On hover the neon tube becomes the edge, so the steep lip fades out (its three
+   layers go transparent) — you no longer see the bevel rim under the neon. The
+   broad soft slope + side reflections stay for interior glass depth. */
+.feed-card:hover::before {
+  box-shadow:
+    inset 0 0 0 1px transparent,
+    inset 0 0 9px -2px transparent,
+    inset 0 4px 7px -4px transparent,
+    inset 0 -4px 7px -4px transparent,
+    inset 0 9px 16px -12px rgba(255, 255, 255, 0.14),
+    inset 15px 13px 28px -22px color-mix(in srgb, var(--slop) 46%, transparent),
+    inset 15px -13px 28px -22px color-mix(in srgb, var(--slop) 50%, transparent),
+    inset -15px 13px 28px -22px color-mix(in srgb, var(--cursed) 46%, transparent),
+    inset -15px -13px 28px -22px color-mix(in srgb, var(--cursed) 50%, transparent);
+}
+.feed-card:hover::after {
+  background: radial-gradient(
+    135% 62% at 50% -12%,
+    rgba(255, 255, 255, 0.13),
+    transparent 56%
+  );
+}
+
+/* Glassy bevel — the house style for every card. A thick, top-right-lit glass
+   rim on an overlay above content (incl. thumbnails) so the lit edge runs
+   continuously around the whole card. pointer-events:none so it never blocks
+   links/buttons; border-radius:inherit makes it follow each card's own corners. */
+.game-card::after,
+.profile-header::after,
+.stats-band::after,
+.slopling-pen::after,
+.trophy-case::after,
+.action-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  box-shadow:
+    /* continuous glass edge — a crisp light hairline that rings the WHOLE card so
+       the rim reads as one unbroken piece of glass, not just a top highlight */
+    inset 0 0 0 1px rgba(255, 255, 255, 0.11),
+    /* top edge — crisp specular line + soft thick highlight band */
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
+    inset 0 6px 8px -5px rgba(255, 255, 255, 0.22),
+    /* right edge */
+    inset -1.5px 0 0 rgba(255, 255, 255, 0.55),
+    inset -7px 0 9px -5px rgba(255, 255, 255, 0.26),
+    /* bottom edge — crisp shadow line + soft thick shadow band */
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.66),
+    inset 0 -8px 11px -5px rgba(0, 0, 0, 0.5),
+    /* left edge */
+    inset 1.5px 0 0 rgba(0, 0, 0, 0.52),
+    inset 7px 0 10px -5px rgba(0, 0, 0, 0.42);
+  transition: box-shadow 220ms ease;
+}
+
+/* Hover = the card goes LIVE: a calm lift + a vibrant breathing neon TUBE.
+   The tube is intentionally animated (it overrides box-shadow, so it snaps off
+   on mouse-out rather than easing — on-theme for neon, and accepted here). The
+   tube + halo are split across layers (see below): the crisp lime ring rides
+   ::after (inset, on top of the bevel) and the outer halo rides the card. */
+.feed-card:hover {
+  transform: translateY(-4px);
+  /* The crisp neon TUBE is drawn ON TOP by ::after (an inset lime ring — perfect
+     rounded corners, fully obscuring the bevel beneath: no two-tone, no black
+     corner pixels). The card itself carries only the OUTER halo (breathing via
+     feed-card-neon) + a green border that fills between the inset tube and the
+     halo, so the whole edge is one continuous green. */
+  /* A realistic 80s-arcade neon tube: a uniformly lit lime ring (clean outset
+     box-shadow — perfect, unclipped corners) with a soft glow radiating EQUALLY
+     in every direction. Crucially there is NO directional drop-shadow here — the
+     dark elevation shadow was offset downward and painted over the lower glow,
+     dimming the bottom edge. A neon sign casts glow, not a shadow on itself, so
+     top + bottom now read identically. The tube breathes via feed-card-neon. */
+  box-shadow:
+    0 0 0 2px var(--slop),
+    0 0 4px 0 color-mix(in srgb, var(--slop) 80%, transparent),
+    0 0 11px 1px color-mix(in srgb, var(--slop) 50%, transparent),
+    0 0 22px 3px color-mix(in srgb, var(--slop) 26%, transparent);
+  animation: feed-card-neon 1.7s ease-in-out infinite;
+}
+
+/* The neon tube breathing — the lime ring whitens (gas heating) at the peak while
+   the uniform glow swells and settles. Every layer is centred (no offset), so the
+   bloom stays even all the way around. */
+@keyframes feed-card-neon {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--slop),
+      0 0 4px 0 color-mix(in srgb, var(--slop) 74%, transparent),
+      0 0 10px 1px color-mix(in srgb, var(--slop) 46%, transparent),
+      0 0 20px 2px color-mix(in srgb, var(--slop) 22%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--slop) 64%, white),
+      0 0 7px 1px color-mix(in srgb, var(--slop) 90%, transparent),
+      0 0 16px 2px color-mix(in srgb, var(--slop) 58%, transparent),
+      0 0 30px 4px color-mix(in srgb, var(--slop) 32%, transparent);
+  }
+}
+
+/* Glass catches a touch more (white) light on hover. */
+.game-card:hover::after,
+.trophy-case:hover::after {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.72),
+    inset 0 6px 8px -5px rgba(255, 255, 255, 0.28),
+    inset -1.5px 0 0 rgba(255, 255, 255, 0.64),
+    inset -7px 0 9px -5px rgba(255, 255, 255, 0.32),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.66),
+    inset 0 -8px 11px -5px rgba(0, 0, 0, 0.5),
+    inset 1.5px 0 0 rgba(0, 0, 0, 0.52),
+    inset 7px 0 10px -5px rgba(0, 0, 0, 0.42);
+}
+
+/* Respect reduced-motion: keep the depth cue, drop the zoom, the power-on
+   transition, and the staggered entrance. */
+@media (prefers-reduced-motion: reduce) {
+  .feed-card,
+  .game-card,
+  .trophy-case {
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .feed-card:hover,
+  .game-card:hover,
+  .trophy-case:hover {
+    transform: none;
+    animation: none;
+  }
+  .feed-card__holder {
+    transition: none;
+  }
+  .feed-card__play-hint {
+    transition: opacity 120ms ease;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .bloom-seq > *,
+  .bloom-in {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+/* Every game-preview iframe fades in on load (toggled via `is-loaded` in
+   GamePreview) so its first paint eases in over the bloom instead of zapping in
+   at full opacity. Generic class shared by the feed cards and podium. */
+.gp-frame {
+  opacity: 0;
+  transition: opacity 575ms ease;
+  /* Sit above the loading slopling skeleton (which is absolute, z-index 0). */
+  position: relative;
+  z-index: 1;
+}
+.gp-frame.is-loaded {
+  opacity: 1;
+}
+
+/* Branded loading placeholder behind every preview frame — a softly bobbing
+   slopling on the box's dark backdrop. Crossfades out (is-hidden) as the frame
+   fades in, so cards reveal uniformly whether they're a static cover or a live
+   game booting. pointer-events:none so clicks fall through to the wrapping link. */
+.gp-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 420ms ease;
+}
+.gp-skeleton.is-hidden {
+  opacity: 0;
+}
+/* Once revealed, halt the (now-invisible) mascot's loops so a frozen feed keeps
+   its ~0 idle cost — the crossfade-out still runs via the opacity transition.
+   !important to beat Slopling's inline `animation` (same reason the reduced-motion
+   guard uses it). */
+.gp-skeleton.is-hidden .slopling {
+  animation: none !important;
+}
+.gp-skeleton .slopling {
+  opacity: 0.9;
+}
+
+/* A lively idle bounce on the loading mascot — bigger and a touch quicker than
+   Slopling's gentle global bob, so it clearly reads as "alive and waiting" behind
+   a card that's still loading. Squashes from the feet (transform-origin) and only
+   runs while the skeleton is showing; halts once revealed (selector stops matching). */
+.gp-skeleton__bob {
+  display: inline-flex;
+  transform-origin: bottom center;
+}
+.gp-skeleton:not(.is-hidden) .gp-skeleton__bob {
+  animation: gp-skeleton-bob 1.5s ease-in-out infinite;
+}
+@keyframes gp-skeleton-bob {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-7px) scaleY(1.06);
+  }
+}
+
+/* A game with no cover yet — a calm, STATIC slopling on the dark box. Not a
+   loading state (nothing is loading), so no bob and no sprite loop; it just sits
+   there, dimmed, until the capture pipeline gives the game a real first-frame
+   cover. !important beats Slopling's inline `animation`. */
+.gp-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.gp-placeholder .slopling {
+  opacity: 0.55;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-frame,
+  .gp-skeleton {
+    transition: none;
+  }
+  .gp-skeleton__bob {
+    animation: none;
+  }
+}
+
+.feed-card__preview {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  background: #0a0b07;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  /* Screen-glow: the lit thumbnail spills soft light down onto the card body
+     below it, like a screen lighting its cabinet. */
+  box-shadow: 0 10px 22px -8px rgba(236, 231, 214, 0.12);
+  transition: box-shadow 240ms ease;
+}
+
+.feed-card:hover .feed-card__preview {
+  box-shadow: 0 12px 26px -8px rgba(236, 231, 214, 0.18);
+}
+
+/* Vibrant at rest — a wall of living game screens IS the draw on an arcade, so
+   thumbnails play at full colour on load. Hover adds a small extra "power-on"
+   pop on top of the lift, glow, and play pill. */
+.feed-card__holder {
+  width: 100%;
+  height: 100%;
+  filter: brightness(1) saturate(1);
+  transition: filter 240ms ease;
+}
+
+.feed-card:hover .feed-card__holder,
+.feed-card:focus-within .feed-card__holder {
+  filter: brightness(1.06) saturate(1.1);
+}
+
+.feed-card__frame {
+  /* Fill the box; the preview doc hides its own scrollbars (buildPreviewDoc), and the
+     box (.feed-card__preview) clips via overflow:hidden. */
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  pointer-events: none; /* clicks fall through to the wrapping link */
+}
+
+.feed-card__frame--empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+/* "▶ Play" is a floating pill that pops in centred — NOT a full-frame scrim, so
+   the thumbnail brightens (powers on) underneath instead of being dimmed. Shows
+   on whole-card hover/focus, matching the holder's power-on. */
+/* Centered ringed play button (the mockup's circular ▶) — a lime glass disc with
+   a neon rim that scales in on hover/focus. Centered in the thumbnail so it lands
+   predictably over any cover art. */
+.feed-card__play-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0.82);
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  color: var(--slop);
+  background: rgba(10, 11, 7, 0.5);
+  border: 2.5px solid var(--slop);
+  box-shadow: 0 0 22px -4px color-mix(in srgb, var(--slop) 55%, transparent),
+    0 8px 20px rgba(0, 0, 0, 0.5),
+    inset 0 0 16px -7px color-mix(in srgb, var(--slop) 70%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease,
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Optical centering: a play triangle reads centered only when nudged right. */
+.feed-card__play-hint svg {
+  margin-left: 3px;
+  display: block;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--slop) 50%, transparent));
+}
+
+.feed-card:hover .feed-card__play-hint,
+.feed-card:focus-within .feed-card__play-hint {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* "Unserved edits" tag — only on the owner's own served cards when a working
+   copy is open. Shares the corner-tag form of the Draft/Unlisted state tags
+   (.game-card__status): top-right, 5px radius, uppercase, same size — so the
+   little tags read consistently across sections. Gold + ✏️ mark it apart as an
+   in-progress *action* (it's a link to the draft), not a state. */
+.feed-card__edit-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #14160e;
+  background: #e3b341;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.5);
+  text-decoration: none;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.feed-card__edit-badge:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.feed-card__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1; /* fill card height so the deck pins to the foot */
+  gap: 8px;
+  /* Tighter foot padding than head: the promoted stat row sits close above the
+     seam (the deck below carries its own padding). */
+  padding: 12px 14px 10px;
+}
+
+.feed-card__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--text);
+  text-decoration: none;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  /* One line, ellipsis on overflow — keeps every card the same height (a 2-line
+     title would push tagless cards out of sync). */
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.feed-card__title:hover {
+  color: var(--slop);
+}
+
+/* Creator + device chip share one line; wraps gracefully so a long @username
+   never collides with the chip at 1-col / narrow widths. */
+.feed-card__byline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.feed-card__creator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--text-dim);
+  font-size: 13px;
+  width: fit-content;
+}
+
+.feed-card__creator:hover {
+  color: var(--slop);
+}
+
+.feed-card__creator img,
+.feed-card__creator-fallback {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.feed-card__creator-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--slop);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 11px;
+}
+
+.feed-card__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* One line only: most descriptions never used the 2nd line, so it was just dead
+     space making every card taller. Reserve exactly one line so cards stay uniform
+     and the action bar holds steady, but the deck sits closer to the content. */
+  min-height: 1.4em;
+}
+
+.feed-card__statrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  /* Pin to the foot of the body so playtime/plays ALWAYS sit right above the
+     action bar, regardless of how much content is above (uniform decks). */
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.feed-stat.is-active {
+  color: var(--slop);
+  font-weight: 700;
+}
+
+/* THE SEAM — the action deck. A sibling of .feed-card__body (not inside it), so
+   its top hairline runs full-bleed edge-to-edge like the preview's border-bottom:
+   the card reads as three stacked panes — screen / facts / verdict. The body's
+   flex:1 pins this to the foot, and a locked min-height keeps a grid of cards
+   showing a flat, even run of decks (the premium repetition cue). */
+.feed-card__deck {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 54px;
+  /* No vertical padding: the buttons' own (touch-target) padding defines the
+     deck height, so it lands ~46px instead of stacking taller. */
+  padding: 0 12px;
+  background: var(--card);
+  /* The seam: one hairline, a touch SOFTER than the preview's border-bottom so the
+     lit screen stays the primary division and the seam reads as a quieter machined
+     line — never a darker "dirty" stripe (a recessed/sunken deck was rejected: --bg
+     and --card are only ~6 luma apart and the purple floor-haze pools right here, so
+     "darker = sunken" fails). The faint specular cap keeps it crisp. */
+  border-top: 1px solid var(--seam-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Community signals grouped left; the soft divider (below) fences the vote pair
+   from the curse and owns the spacing — so gap is 0 here. */
+.feed-card__reacts {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+}
+
+/* The soft divider (shared by the feed deck and the game-detail action bar): a
+   1px hairline, bright at the center and dissolving at the caps, so it whispers
+   structure — fencing the vote pair from the curse — without boxing anything. */
+.react-divider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: var(--divider-soft);
+}
+
+/* In the feed deck the reacts group has gap:0, so the divider's 11px side margins
+   own the spacing AND double as a ~22px non-tappable dead-zone — a near-miss
+   between the downvote and the skull can't mis-cast a curse (a costly, login-gated
+   negative). In the action bar the row's own gap handles spacing, so no margin. */
+.feed-card__reacts .react-divider,
+.ab-reacts .react-divider {
+  margin: 0 11px;
+}
+
+/* Game-detail action bar: vote + curse as one no-wrap cluster so the divider
+   reads the same as the feed and never lands at a wrap boundary. */
+.ab-reacts {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Touch targets >=44px — the buttons' own min-height defines the deck height (so
+   it stays ~46px, not taller). Scoped to the deck so the SHARED reaction
+   components keep their compact size on the game-detail action bar. */
+.feed-card__deck .vote-btn,
+.feed-card__deck .react-toggle,
+.feed-card__deck .favorite-btn {
+  min-height: 46px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Bigger, more confident tallies on the CARD deck (mockup scale) — scoped here so
+   the shared reaction components stay compact on the game-detail action bar. */
+.feed-card__deck .vote-score,
+.feed-card__deck .react-toggle .mono {
+  font-size: 20px;
+  font-weight: 800;
+}
+.feed-card__deck .react-toggle {
+  gap: 8px;
+}
+/* A touch more room around the love/curse cluster so the bigger numbers breathe. */
+.feed-card__deck .vote-group {
+  gap: 7px;
+}
+
+/* Optical centering: the vote/curse glyph wrappers (.react-glyph) are inline-block,
+   which leaves a baseline-descent gap BELOW the icon — so the centered button
+   renders the visible glyph ~1-2px high (the bare favorite star, which has no
+   wrapper, sits correctly). Collapse the wrapper to the icon's own box so the
+   skull and the vote triangles sit truly centered — in the feed deck AND the
+   game-detail action bar (the two places these reactions render). */
+.feed-card__deck .react-glyph,
+.feed-card__deck .react-glyph .glyph,
+.action-bar .react-glyph,
+.action-bar .react-glyph .glyph {
+  display: flex;
+  align-items: center;
+}
+
+/* ============================================================
+   Creator leaderboard — ONE continuous ranked ledger (1→N)
+   Throne (#1) → contenders (#2–3) → the field (#4+). Rank is
+   earned by WEIGHT + ACCENT + a cover, not a separate object.
+   The old floating .lb-podium / .lb-pod card grid is gone.
+   ============================================================ */
+
+.lb-board {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Shared row shell. The left accent rail is a pseudo-element (NOT a
+   single-sided border) so the row keeps its full rounded corners. Its
+   colour rides one custom prop, --rail, set per tier / per state. */
+.lb-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 140ms ease;
+}
+.lb-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: var(--rail, transparent);
+}
+
+/* Rank accents (gold / silver / bronze) — used by the throne AND by every
+   row on a sparse early board (which has no throne, just medal rows). */
+.lb-row--1 { --rail: #e3b341; border-color: #e9c84a; }
+.lb-row--2 { --rail: var(--silver); border-color: var(--silver); }
+.lb-row--3 { --rail: #c07b3a; border-color: #c07b3a; }
+
+/* ---- hero tiers: throne (#1) + contenders (#2,#3) ---- */
+.lb-row--throne,
+.lb-row--contender {
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+}
+.lb-row--throne {
+  min-height: 96px;
+  box-shadow: 0 0 0 1px #e9c84a, 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+/* The throb itself is applied per-board (gold on Most Beloved / Most Playtime,
+   purple on Most Cursed) further down — board-scoped so the cascade can't flatten
+   it and each board gets its own colour. */
+.lb-row--contender { min-height: 74px; }
+.lb-row--throne:hover,
+.lb-row--contender:hover,
+.lb-row--ledger:hover { border-color: var(--slop); }
+
+@keyframes lb-throne-throb {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px #e9c84a,
+      0 0 18px -10px color-mix(in srgb, #e3b341 45%, transparent),
+      0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 1px #e9c84a,
+      0 0 34px -4px color-mix(in srgb, #e3b341 72%, transparent),
+      0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Fresh glass bevel tuned for a SHORT, WIDE bar — thinner specular bands
+   than the tall-card overlay (.feed-card::after), same top-right-lit logic. */
+.lb-row--throne::after,
+.lb-row--contender::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 4px 5px -3px rgba(255, 255, 255, 0.22),
+    inset -1px 0 0 rgba(255, 255, 255, 0.4),
+    inset -4px 0 5px -3px rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    inset 0 -4px 6px -3px rgba(0, 0, 0, 0.4),
+    inset 1px 0 0 rgba(0, 0, 0, 0.4);
+}
+
+/* ---- the medal disc (rank numeral; crown only on the true throne) ---- */
+.lb-disc {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 17px;
+}
+.lb-disc--gold { color: #e3b341; background: rgba(227, 179, 65, 0.14); box-shadow: inset 0 0 0 1.6px #e3b341; }
+.lb-disc--silver { color: var(--silver); background: rgba(201, 204, 186, 0.1); box-shadow: inset 0 0 0 1.6px var(--silver); }
+.lb-disc--bronze { color: #c07b3a; background: rgba(192, 123, 58, 0.12); box-shadow: inset 0 0 0 1.6px #c07b3a; }
+.lb-disc__crown {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 16px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
+
+/* ---- the signature-game cover (hero rows only; a static <img>, never a
+   live iframe — see GamePreview) ---- */
+.lb-cover {
+  position: relative;
+  flex: none;
+  display: block;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #0a0b07;
+  border: 1px solid var(--border);
+}
+.lb-row--throne .lb-cover { width: 124px; height: 70px; }
+.lb-row--contender .lb-cover { width: 96px; height: 56px; }
+.lb-cover__holder {
+  width: 100%;
+  height: 100%;
+  filter: brightness(1) saturate(1);
+  transition: filter 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lb-row--throne:hover .lb-cover__holder,
+.lb-row--contender:hover .lb-cover__holder { filter: brightness(1.07) saturate(1.1); }
+.lb-cover__frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
+}
+.lb-cover__frame--empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.lb-cover__play {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.lb-row--throne:hover .lb-cover__play,
+.lb-row--contender:hover .lb-cover__play { opacity: 1; }
+
+/* ---- ledger rows (#4+) — calm, flat, one honest line ---- */
+.lb-row--ledger { padding: 9px 14px; min-height: 56px; }
+.lb-rank {
+  flex: none;
+  width: 30px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--text-dim);
+}
+
+/* ---- creator identity (avatar + name + signature) ---- */
+.lb-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text);
+}
+.lb-who__avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.lb-row--throne .lb-who__avatar,
+.lb-row--contender .lb-who__avatar { width: 30px; height: 30px; }
+.lb-creator__fallback {
+  display: grid;
+  place-items: center;
+  background: var(--slop);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 14px;
+}
+.lb-who__names { display: flex; flex-direction: column; min-width: 0; }
+.lb-who__name {
+  font-weight: 700;
+  font-size: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-row--throne .lb-who__name { font-family: var(--font-display); font-weight: 800; font-size: 17px; }
+.lb-row--contender .lb-who__name { font-family: var(--font-display); font-weight: 800; font-size: 15.5px; }
+.lb-who:hover .lb-who__name { color: var(--slop); }
+.lb-who__sig,
+.lb-who__handle {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+/* ---- secondary stat micro-strip (ledger rows only) ---- */
+.lb-stats {
+  flex: none;
+  display: flex;
+  gap: 14px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* ---- the metric — the board's vertical spine ---- */
+.lb-metric {
+  flex: none;
+  text-align: right;
+  padding-left: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.lb-metric__value {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  font-size: 22px;
+}
+.lb-row--throne .lb-metric__value { font-size: 36px; }
+.lb-row--contender .lb-metric__value { font-size: 28px; }
+.lb-metric__label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+/* ---- "the field" hairline divider + early-board caption ---- */
+.lb-field-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 2px 2px;
+  color: var(--text-dim);
+}
+.lb-field-label span {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.lb-field-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.lb-early {
+  margin: 0 2px 14px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* ---- "this is you": ONE green language — a slop left-rail + green name.
+   No background tint, no full outline, no pill (those overlapping signals
+   were the clutter). The throne keeps its GOLD rail even when it's you (the
+   medal is the board's status, not the viewer's); only the name turns green. */
+.lb-row.is-you { --rail: var(--slop); }
+.lb-row.is-you .lb-who__name,
+.lb-row.is-you .lb-rank { color: var(--slop); }
+.lb-row--throne.is-you { --rail: #e3b341; }
+
+/* ---- not-on-board CTA (logged-in, no rank yet) — a calm inline nudge ---- */
+.lb-you-cta {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--slop) 30%, var(--border));
+  font-size: 13.5px;
+}
+.lb-you-cta a {
+  color: var(--slop);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ---- find-yourself flash — a brief brighten of YOUR left-rail when you land
+   on your row (via JS adding `.lb-flash`); replaces the old box-shadow pulse. */
+@keyframes lb-rail-flash {
+  0% { filter: brightness(2.4); }
+  100% { filter: brightness(1); }
+}
+.lb-flash::before { animation: lb-rail-flash 600ms ease-out; }
+
+/* ---- the sticky you-dock (logged-in, on-board, ONLY while your row is
+   off-screen) — a floating mini-mirror of your row that IS the jump button.
+   An IntersectionObserver mounts/unmounts it, so it leaves the tab order the
+   instant your row is visible. z-index sits below the header (100) + modals. */
+.lb-you-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 80;
+  width: calc(100vw - 32px);
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px 9px 13px;
+  background: var(--card-raised);
+  border: 1px solid color-mix(in srgb, var(--slop) 42%, var(--border));
+  border-radius: var(--radius-lg);
+  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: lb-dock-in 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lb-you-dock::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 4px;
+  border-radius: 0 3px 3px 0;
+  background: var(--slop);
+}
+.lb-you-dock:hover { border-color: var(--slop); }
+.lb-you-dock:focus-visible { outline: 2px solid var(--slop); outline-offset: 2px; }
+.lb-you-dock__chip {
+  flex: none;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--slop);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.lb-you-dock__avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.lb-you-dock__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lb-you-dock__line {
+  font-weight: 700;
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-you-dock__sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+.lb-you-dock__delta--up { color: var(--slop); }
+.lb-you-dock__delta--down { color: var(--vermilion); }
+.lb-you-dock__metric {
+  flex: none;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1;
+  padding-left: 4px;
+}
+.lb-you-dock__jump {
+  flex: none;
+  color: var(--slop);
+  font-size: 16px;
+  font-weight: 800;
+}
+@keyframes lb-dock-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* ---- throne "crowning" — a one-shot the first time you see the throne (gated
+   in JS by gameslop:lb-throne-seen): the crown drops on the house spring and
+   the gold ring flares once. ---- */
+@keyframes lb-crown-drop {
+  0% { transform: translateX(-50%) translateY(-14px) scale(0.6); opacity: 0; }
+  60% { transform: translateX(-50%) translateY(2px) scale(1.12); }
+  100% { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+}
+@keyframes lb-throne-crowned {
+  0% { box-shadow: 0 0 0 1px #e9c84a, 0 0 0 0 rgba(227, 179, 65, 0), 0 12px 32px rgba(0, 0, 0, 0.45); }
+  45% { box-shadow: 0 0 0 1px #e9c84a, 0 0 24px 5px rgba(227, 179, 65, 0.5), 0 12px 32px rgba(0, 0, 0, 0.45); }
+  100% { box-shadow: 0 0 0 1px #e9c84a, 0 0 0 0 rgba(227, 179, 65, 0), 0 12px 32px rgba(0, 0, 0, 0.45); }
+}
+.lb-crowning { animation: lb-throne-crowned 760ms ease-out; }
+.lb-crowning .lb-disc__crown { animation: lb-crown-drop 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-you-dock { animation: none; }
+  .lb-flash::before { animation: none; }
+  .lb-crowning,
+  .lb-crowning .lb-disc__crown { animation: none; }
+}
+
+/* ---- Most Cursed board: the whole page takes on a haunted, purple air ---- */
+.lb-page--cursed .lb-metric__value,
+.lb-page--cursed .lb-you-dock__metric { color: var(--cursed); }
+
+/* ---- gold boards (Most Beloved / Most Playtime): the #1 throne breathes GOLD —
+   the exact mirror of the cursed board's purple #1 treatment. Two parts, like
+   cursed: (1) an ambient gold pool behind the top of the board so #1 reads as
+   "alive", and (2) the throne's gold throb. Board-scoped (specificity 0,2,0,
+   matching `.lb-page--cursed .lb-row--throne`) so nothing flattens the throb. ---- */
+.lb-page--top,
+.lb-page--playtime {
+  position: relative;
+  z-index: 0;
+}
+.lb-page--top::before,
+.lb-page--playtime::before {
+  content: '';
+  position: absolute;
+  inset: -30px -30px auto;
+  height: 360px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    78% 100% at 50% 0%,
+    color-mix(in srgb, #e3b341 12%, transparent) 0%,
+    transparent 72%
+  );
+}
+.lb-page--top .lb-row--throne,
+.lb-page--playtime .lb-row--throne {
+  box-shadow: 0 0 0 1px #e9c84a,
+    0 0 24px -8px color-mix(in srgb, #e3b341 55%, transparent),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  animation: lb-throne-throb 3.6s ease-in-out infinite;
+}
+
+/* z-index:0 makes the page its own stacking context so the -1 glow stays
+   contained behind the board content. */
+.lb-page--cursed {
+  position: relative;
+  z-index: 0;
+}
+.lb-page--cursed::before {
+  content: '';
+  position: absolute;
+  inset: -30px -30px auto;
+  height: 360px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    78% 100% at 50% 0%,
+    color-mix(in srgb, var(--cursed) 16%, transparent) 0%,
+    transparent 72%
+  );
+}
+
+/* The throne breathes cursed energy: purple rail + ring + a slow throb. */
+.lb-page--cursed .lb-row--throne {
+  --rail: var(--cursed);
+  border-color: var(--cursed);
+  box-shadow: 0 0 0 1px var(--cursed),
+    0 0 24px -8px color-mix(in srgb, var(--cursed) 55%, transparent),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  animation: cursed-throb 3.6s ease-in-out infinite;
+}
+/* Keep green off the loudest cursed element (no green/purple vibration). */
+.lb-page--cursed .lb-row--throne.is-you .lb-who__name { color: var(--text); }
+
+@keyframes cursed-throb {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px var(--cursed),
+      0 0 18px -10px color-mix(in srgb, var(--cursed) 45%, transparent),
+      0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 1px var(--cursed),
+      0 0 34px -4px color-mix(in srgb, var(--cursed) 72%, transparent),
+      0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-page--top .lb-row--throne,
+  .lb-page--playtime .lb-row--throne,
+  .lb-page--cursed .lb-row--throne { animation: none; }
+}
+
+/* ---- mobile: drop the secondary strip + the hero metric label (the board
+   dropdown already names the metric), tighten gaps, and shrink the hero
+   covers/metrics so the creator NAME keeps room instead of truncating ---- */
+@media (max-width: 520px) {
+  .lb-row { gap: 10px; }
+  .lb-stats { display: none; }
+  .lb-row--throne .lb-cover { width: 92px; height: 54px; }
+  .lb-row--contender .lb-cover { width: 72px; height: 44px; }
+  .lb-row--throne .lb-metric__value { font-size: 27px; }
+  .lb-row--contender .lb-metric__value { font-size: 22px; }
+  .lb-row--throne .lb-metric__label,
+  .lb-row--contender .lb-metric__label { display: none; }
+  /* The cover is the hero row's visual anchor on mobile, so the (small,
+     redundant) creator avatar gives way to the name. Ledger rows keep theirs. */
+  .lb-row--throne .lb-who__avatar,
+  .lb-row--contender .lb-who__avatar { display: none; }
+}
+
+/* ============================================================
+   Achievements (profile)
+   ============================================================ */
+
+/* ---- Trophy case (profile showcase) ---- */
+/* ============================================================
+   Trophy case — an actual lit display cabinet (a brand moment):
+   framed + recessed, with a header plaque, trophies resting on a
+   lit shelf behind a faint pane of glass. Each medal gets a
+   rarity-tinted halo (common → grey, rare → slop, epic → purple,
+   legendary → gold, mythic → glowing red; the top tiers pulse).
+   ============================================================ */
+.trophy-case {
+  position: relative;
+  /* Column flex so the interior fills the (equal-height-stretched) card and the
+     ledge stays pinned to the bottom — matching .slopling-pen. Without this the
+     case is a block and any stretch slack pools BELOW the ledge, floating the
+     pedestal up off the card bottom and out of sync with the pen's pedestal. */
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid #3d4430;
+  background: #181b11;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 220ms ease;
+}
+
+/* Lift on hover, matching the cards. */
+.trophy-case:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.6),
+    0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* Engraved label bar across the top of the cabinet. */
+.trophy-case__plaque {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  border-bottom: 1px solid #3d4430;
+  background: linear-gradient(180deg, #272c1c, #1b2014);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  padding: 12px 16px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+}
+
+.trophy-case__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.trophy-case__plaque .mono-count {
+  transition: color 120ms ease;
+}
+
+.trophy-case__plaque:hover .mono-count {
+  color: var(--slop);
+}
+
+/* Recessed interior, lit from the top. */
+.trophy-case__interior {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 30px 18px 0;
+  background: radial-gradient(130% 90% at 50% -15%, rgba(188, 210, 59, 0.1), transparent 62%);
+}
+
+/* A pane of glass — a soft highlight that sweeps across on hover. */
+.trophy-case__glass {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 50%;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(236, 231, 214, 0.08), transparent);
+  transform: skewX(-18deg);
+  transition: left 600ms ease;
+}
+
+.trophy-case:hover .trophy-case__glass {
+  left: 130%;
+}
+
+/* The shelf the trophies stand on — lit front edge, shadow beneath. */
+.trophy-case__ledge {
+  position: relative;
+  z-index: 1;
+  /* Pin to the bottom; pairs with the shelf's auto top margin to center the
+     trophies in the recess (mirrors the slopling pen). */
+  margin-top: auto;
+  height: 16px;
+  background: linear-gradient(180deg, #2e3420, #14160d);
+  border-top: 2px solid rgba(188, 210, 59, 0.3);
+  box-shadow: 0 -9px 20px rgba(0, 0, 0, 0.5);
+}
+
+.trophy-shelf {
+  position: relative;
+  z-index: 2;
+  /* Auto top margin centers the trophies in the recess slack (the ledge's auto
+     top margin takes the other half), keeping the 16px gap above the ledge. */
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 20px;
+  padding-bottom: 16px;
+}
+
+.trophy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 6px 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+
+.trophy:hover {
+  transform: translateY(-4px);
+}
+
+.trophy__medalwrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Sized up ~30% (was 62/40) so the trophies read closer to the 132px slopling
+     they sit beside in the flair row. */
+  width: 80px;
+  height: 80px;
+}
+
+/* Rarity-tinted glow behind the medal art. */
+.trophy__halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--halo, rgba(188, 210, 59, 0.4)), transparent 68%);
+  filter: blur(2px);
+  transition: transform 160ms ease;
+}
+
+.trophy:hover .trophy__halo {
+  transform: scale(1.12);
+}
+
+.trophy__medal {
+  position: relative;
+  font-size: 54px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.55));
+}
+
+.trophy__name {
+  font-weight: 700;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text);
+}
+
+.trophy__pin {
+  position: absolute;
+  top: -2px;
+  right: 4px;
+  z-index: 3;
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+/* Rarity tiers — the halo colour ramp. */
+.trophy--t0 {
+  --halo: rgba(168, 167, 150, 0.3);
+}
+.trophy--t1 {
+  --halo: rgba(188, 210, 59, 0.45);
+}
+.trophy--t2 {
+  --halo: rgba(168, 85, 247, 0.5);
+}
+.trophy--t3 {
+  --halo: rgba(245, 200, 90, 0.6);
+}
+.trophy--t4 {
+  --halo: rgba(255, 45, 70, 0.62);
+}
+
+/* Legendary trophies breathe; mythic ones burn brighter and faster. */
+.trophy--t3 .trophy__halo {
+  animation: halo-pulse 2.6s ease-in-out infinite;
+}
+.trophy--t4 .trophy__halo {
+  animation: halo-pulse 1.9s ease-in-out infinite;
+}
+
+@keyframes halo-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.trophy-case__empty {
+  color: var(--text-dim);
+  font-size: 12.5px;
+  padding: 0 0 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trophy-case__glass {
+    display: none;
+  }
+  .trophy:hover {
+    transform: none;
+  }
+  .trophy--t3 .trophy__halo,
+  .trophy--t4 .trophy__halo {
+    animation: none;
+  }
+  .ach-detail--t4.is-earned .ach-detail__halo {
+    animation: none;
+  }
+}
+
+/* ---- Achievements modal (progress + pinning) ---- */
+.ach-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: min(82vh, 760px);
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 22px 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  position: relative;
+}
+
+.ach-modal h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+
+.ach-modal__hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 8px 0 0;
+}
+
+.ach-modal__pin-error {
+  color: var(--vermilion);
+}
+
+/* Track tabs (Creator / Player) */
+.ach-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+.ach-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.ach-tab:hover {
+  color: var(--text);
+}
+
+.ach-tab.is-active {
+  background: color-mix(in srgb, var(--slop) 18%, var(--card));
+  color: var(--slop);
+}
+
+.ach-tab__count {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.ach-tabs__blurb {
+  margin: 8px 2px 4px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* A category ladder section */
+.ach-cat {
+  margin-top: 16px;
+}
+
+.ach-cat__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 2px 8px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 14.5px;
+}
+
+.ach-cat__emoji {
+  font-size: 15px;
+}
+
+.ach-cat__count {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ach-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.ach-row.is-earned {
+  border-color: color-mix(in srgb, var(--slop) 55%, var(--border));
+  background: color-mix(in srgb, var(--slop) 8%, var(--bg));
+}
+
+.ach-row.is-locked .ach-row__medal {
+  filter: grayscale(0.7);
+  opacity: 0.55;
+}
+
+.ach-row__medal {
+  font-size: 26px;
+  line-height: 1;
+  flex-shrink: 0;
+  width: 30px;
+  text-align: center;
+}
+
+.ach-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ach-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ach-row__name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ach-row__earned {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--slop);
+}
+
+.ach-row__pct {
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.ach-row__desc {
+  margin: 2px 0 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.ach-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--silver) 16%, transparent);
+  overflow: hidden;
+}
+
+.ach-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--silver);
+  transition: width 350ms ease;
+}
+
+.ach-row.is-earned .ach-bar__fill {
+  background: var(--slop);
+}
+
+.ach-row__foot {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.ach-pin {
+  flex-shrink: 0;
+  align-self: center;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    color 120ms ease,
+    background 120ms ease;
+}
+
+.ach-pin:hover:not(:disabled) {
+  border-color: var(--slop);
+  color: var(--slop);
+}
+
+.ach-pin.is-pinned {
+  border-color: var(--slop);
+  color: var(--slop);
+  background: color-mix(in srgb, var(--slop) 16%, var(--card));
+}
+
+.ach-pin:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Clickable row: the medal+body is a button that opens the achievement's detail
+   page; the pin stays a separate control beside it. */
+.ach-row__open {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.ach-row__open:hover .ach-row__name {
+  color: var(--slop);
+}
+
+/* ---- Per-achievement detail "page" inside the modal ---- */
+.ach-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2px 4px 10px;
+}
+.ach-detail__back {
+  align-self: flex-start;
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 4px 2px;
+  margin: 0 0 4px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+.ach-detail__back:hover {
+  color: var(--slop);
+}
+
+/* Big medal with a rarity-tinted halo behind it. */
+.ach-detail--t0 {
+  --rarity: var(--silver);
+}
+.ach-detail--t1 {
+  --rarity: var(--slop);
+}
+.ach-detail--t2 {
+  --rarity: var(--cursed);
+}
+.ach-detail--t3 {
+  --rarity: #e3b341;
+}
+.ach-detail--t4 {
+  --rarity: var(--mythic);
+}
+.ach-detail__medalwrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 118px;
+  height: 118px;
+  margin: 6px 0 2px;
+}
+.ach-detail__halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--rarity, var(--silver)) 0%, transparent 68%);
+  opacity: 0.45;
+}
+.ach-detail__medal {
+  position: relative;
+  font-size: 62px;
+  line-height: 1;
+}
+.ach-detail.is-locked .ach-detail__medal {
+  filter: grayscale(0.7);
+  opacity: 0.55;
+}
+.ach-detail.is-locked .ach-detail__halo {
+  opacity: 0.2;
+}
+/* Mythic detail: the rarest tier glows and sparkles once earned. */
+.ach-detail--t4.is-earned .ach-detail__halo {
+  opacity: 0.6;
+  animation: halo-pulse 1.9s ease-in-out infinite;
+}
+.ach-detail--t4.is-earned .ach-detail__medal {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--mythic) 65%, transparent));
+}
+.ach-detail__rarity {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--rarity, var(--text-dim));
+  margin-top: 2px;
+}
+.ach-detail__name {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  margin: 4px 0 0;
+}
+.ach-detail__flavor {
+  font-size: 13.5px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  max-width: 42ch;
+  margin: 8px 0 0;
+}
+.ach-detail__status {
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--slop);
+}
+.ach-detail__progress {
+  width: 100%;
+  max-width: 320px;
+  margin-top: 16px;
+}
+.ach-bar--lg {
+  height: 10px;
+}
+.ach-detail__progresslabel {
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.ach-detail__pin {
+  margin-top: 18px;
+}
+
+/* ---- Overview header: completion + rarity prestige ---- */
+.ach-overview {
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.ach-overview__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.ach-overview__count {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1;
+}
+.ach-overview__total {
+  color: var(--text-dim);
+  font-size: 18px;
+}
+.ach-overview__word {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-left: 6px;
+}
+.ach-overview__pct {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--slop);
+}
+.ach-overview .ach-bar__fill {
+  background: var(--slop);
+}
+.ach-rarity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+.ach-rarity__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.ach-rarity__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rarity, var(--silver));
+}
+.ach-rarity__chip--t0 { --rarity: var(--silver); }
+.ach-rarity__chip--t1 { --rarity: var(--slop); }
+.ach-rarity__chip--t2 { --rarity: var(--cursed); }
+.ach-rarity__chip--t3 { --rarity: #e3b341; }
+.ach-rarity__chip--t4 { --rarity: var(--mythic); }
+
+/* ---- Unlock celebration: rarity-graded reveal on the owner's profile ----
+   One card design whose intensity ramps with rarity (--rarity colour, backdrop
+   dim, glow). Common is a quiet silver card; Mythic dims the screen and the
+   trophy presents itself in glowing red. Never shown over a game. */
+.celebrate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(10, 11, 7, var(--celebrate-dim, 0.5));
+  backdrop-filter: blur(3px);
+  /* Staged entrance: the room dims + pulls focus first, then the card rises,
+     then the trophy powers on — choreographed, not a single snap. */
+  animation: celebrate-dim-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes celebrate-dim-in {
+  from { background-color: rgba(10, 11, 7, 0); backdrop-filter: blur(0); }
+  to   { background-color: rgba(10, 11, 7, var(--celebrate-dim, 0.5)); backdrop-filter: blur(3px); }
+}
+
+/* rarity var + intensity ramp (matches the trophy/detail ladder) */
+.celebrate--t0 { --rarity: var(--silver); --celebrate-dim: 0.42; --glow-a: 22%; --glow-blur: 26px; }
+.celebrate--t1 { --rarity: var(--slop);   --celebrate-dim: 0.46; --glow-a: 32%; --glow-blur: 32px; }
+.celebrate--t2 { --rarity: var(--cursed); --celebrate-dim: 0.54; --glow-a: 42%; --glow-blur: 44px; }
+.celebrate--t3 { --rarity: #e3b341;       --celebrate-dim: 0.64; --glow-a: 52%; --glow-blur: 56px; }
+.celebrate--t4 { --rarity: var(--mythic); --celebrate-dim: 0.76; --glow-a: 64%; --glow-blur: 70px; }
+
+.celebrate-card {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--rarity) 45%, var(--border));
+  border-radius: var(--radius-lg);
+  padding: 28px 24px 22px;
+  text-align: center;
+  box-shadow:
+    0 24px 60px -20px rgba(0, 0, 0, 0.7),
+    0 0 0 1px color-mix(in srgb, var(--rarity) 30%, transparent),
+    0 0 var(--glow-blur, 30px) -4px color-mix(in srgb, var(--rarity) var(--glow-a, 35%), transparent);
+  animation: celebrate-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+@keyframes celebrate-rise {
+  from { opacity: 0; transform: translateY(22px) scale(0.94); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.celebrate__kicker {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rarity);
+  margin-bottom: 10px;
+}
+.celebrate__medalwrap {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 6px;
+  display: grid;
+  place-items: center;
+}
+.celebrate__halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--rarity) 0%, transparent 66%);
+  opacity: 0.5;
+  /* the rarity energy wells up behind the medal */
+  animation: celebrate-halo 660ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+@keyframes celebrate-halo {
+  from { opacity: 0; transform: scale(0.55); }
+  to   { opacity: 0.5; transform: scale(1); }
+}
+.celebrate__medal {
+  position: relative;
+  font-size: 66px;
+  line-height: 1;
+  /* lands last as the focal "power-on" beat */
+  animation: celebrate-medal 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 320ms both;
+}
+@keyframes celebrate-medal {
+  from { transform: scale(0.4) rotate(-10deg); opacity: 0; }
+  to   { transform: scale(1) rotate(0); opacity: 1; }
+}
+/* Slopling unlock: the medal is a SPRITE, not an emoji glyph. The wrapper keeps the
+   celebrate-medal scale/rotate power-on; the sprite does its own idle walk inside. */
+.celebrate__medal--slopling {
+  display: grid;
+  place-items: center;
+  font-size: 0;
+}
+.celebrate__rarity {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--rarity);
+  margin-top: 2px;
+}
+.celebrate__name {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 24px;
+  margin: 3px 0 0;
+}
+.celebrate__flavor {
+  font-size: 13.5px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  margin: 8px 0 0;
+}
+.celebrate__actions {
+  margin-top: 20px;
+}
+.celebrate__count {
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* Legendary + Mythic: the halo wells up, then settles into a slow breathe;
+   Mythic's medal also glows. */
+.celebrate--t3 .celebrate__halo,
+.celebrate--t4 .celebrate__halo {
+  animation:
+    celebrate-halo 660ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both,
+    halo-pulse 2.4s ease-in-out 900ms infinite;
+}
+.celebrate--t4 .celebrate__medal {
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--mythic) 70%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebrate-overlay,
+  .celebrate-card,
+  .celebrate__halo,
+  .celebrate__medal,
+  .celebrate--t3 .celebrate__halo,
+  .celebrate--t4 .celebrate__halo {
+    animation: none;
+  }
+}
+
+/* ---- Spotlight strips: "Closest to unlocking" / "Recently unlocked" ---- */
+.ach-spotlight {
+  margin-top: 16px;
+}
+.ach-spotlight__head {
+  margin: 0 2px 8px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 14px;
+}
+.ach-spotlight__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ach-spot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  min-width: 0;
+  appearance: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+.ach-spot:hover {
+  border-color: var(--slop);
+  transform: translateY(-2px);
+}
+.ach-spot.is-earned {
+  border-color: color-mix(in srgb, var(--slop) 45%, var(--border));
+  background: color-mix(in srgb, var(--slop) 8%, var(--bg));
+}
+.ach-spot__medal {
+  font-size: 26px;
+  line-height: 1;
+}
+.ach-spot__name {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ach-spot .ach-bar {
+  width: 100%;
+}
+.ach-spot .ach-bar__fill {
+  background: var(--slop);
+}
+.ach-spot__pct {
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+.ach-spot__done {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--slop);
+}
+
+/* ============================================================
+   Preview page + size pills + compatibility
+   ============================================================ */
+
+/* The preview page fills the full content column (like the game page) so the
+   PLAYER previews at the EXACT width it will have once published — WYSIWYG — and
+   the entry fields (title, description, test card, code) match that same width. */
+
+.preview-edit {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.preview-edit .field-label {
+  margin-top: 14px;
+}
+
+.preview-edit textarea.text-input {
+  resize: vertical;
+}
+
+.preview-edit__update {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.preview-edit__update .field-hint {
+  margin: 0;
+}
+
+.preview-trash,
+.preview-delete-confirm {
+  margin-left: auto;
+}
+
+/* Right-aligned creator/admin controls in the game action bar */
+.action-bar__manage {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ab-confirm {
+  display: inline-flex;
+  gap: 8px;
+}
+
+/* Owner-only "you have unpublished edits" cue on a game page — makes the saved
+   working copy as visible as a draft in the Drafts list. */
+.edit-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, #e3b341 45%, var(--border));
+  background: color-mix(in srgb, #e3b341 12%, var(--card));
+  border-radius: var(--radius);
+}
+
+.edit-banner__text {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.edit-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- share modal ---- */
+.share-modal {
+  width: 100%;
+  max-width: 440px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 22px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  position: relative;
+}
+
+.share-modal h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+
+.share-copy {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 14px;
+}
+
+.share-copy .text-input {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.share-socials {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 10px 8px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: #fff;
+  cursor: pointer;
+  transition: filter 120ms ease, transform 100ms ease;
+}
+
+.share-btn:hover {
+  filter: brightness(1.1);
+}
+
+.share-btn:active {
+  transform: translateY(1px);
+}
+
+.share-btn--reddit {
+  background: #ff4500;
+}
+
+.share-btn--x {
+  background: #000;
+}
+
+.preview-delete-confirm {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.preview-publish {
+  margin-top: 28px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+
+.preview-publish__actions {
+  display: flex;
+  gap: 10px;
+  margin: 6px 0 10px;
+  flex-wrap: wrap;
+}
+
+/* Success (e.g. "your slop has entered the arena") — green. Doubled selector so
+   it outranks the red `.status-banner` notice base, which is defined later. */
+.status-banner.status-banner--success {
+  background: color-mix(in srgb, var(--slop) 16%, var(--card));
+  border-color: var(--slop);
+  color: var(--text);
+  margin-bottom: 14px;
+}
+
+/* draft markers on profile game cards */
+.game-card__status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--silver);
+  color: var(--ink);
+}
+
+.game-card__status.is-draft {
+  background: var(--vermilion);
+  color: #fff;
+}
+
+/* Quiet collapsible for moderator-removed games inside "Back of house" — kept
+   low-key (it's a moderation outcome, not a state the creator chose). */
+.removed-disclosure {
+  margin-top: 18px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.removed-disclosure > summary {
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 12px;
+  list-style: none;
+  user-select: none;
+}
+.removed-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.removed-disclosure > summary::before {
+  content: '▸ ';
+}
+.removed-disclosure[open] > summary::before {
+  content: '▾ ';
+}
+.removed-disclosure > summary:hover {
+  color: var(--text);
+}
+.removed-disclosure .games-grid {
+  margin-top: 12px;
+}
+
+/* "Unserved edits" flag on a Back-of-house tile (an unlisted game mid-edit).
+   Gold matches the served-card pill; inline since the whole tile is one link. */
+.game-card__edit-note {
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #e3b341;
+}
+
+/* Back-of-house state subgroups (In the kitchen / Off the menu) so drafts and
+   unlisted games cluster instead of interleaving by date. */
+.boh-group {
+  margin-top: 22px;
+}
+.boh-group__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 4px;
+}
+.boh-group__desc {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0 0 12px;
+  max-width: 70ch;
+}
+
+.game-card__continue {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--slop);
+}
+
+/* ============================================================
+   Page title helpers
+   ============================================================ */
+
+.page-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(22px, 5vw, 32px);
+  margin: 0 0 6px;
+}
+
+.page-sub {
+  color: var(--text-dim);
+  font-size: 14.5px;
+  max-width: 620px;
+  margin: 0 0 22px;
+}
+
+.muted {
+  color: var(--text-dim);
+}
+
+.field-hint {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  margin: 6px 0 0;
+}
+
+/* ============================================================
+   Submit form
+   ============================================================ */
+
+.submit-page {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.submit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.submit-form .field-label {
+  margin-top: 16px;
+}
+
+.submit-form textarea.text-input {
+  resize: vertical;
+}
+
+.code-box {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+/* ---- Draft "Display" orientation control ------------------------------- */
+/* Calm management tier: green only marks an active chip — no glow, no scale. */
+/* Two-card row under the player: Display (left) + Thumbnail (right). Wraps to
+   stacked on narrow editors. Each is a calm card matching the design system. */
+.edit-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 16px;
+  /* Match the cards→Title gap below (preview-edit 18 + field-label 14 = 32) so the
+     player sits the same distance from the cards as the cards do from the form. */
+  margin-top: 32px;
+}
+.edit-card {
+  flex: 1 1 280px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+/* Controls already carry their own top margin standalone; zero it inside a card. */
+.edit-card > .thumb-control {
+  margin-top: 0;
+}
+
+.orient {
+  margin-top: 18px;
+}
+.orient__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.orient__sum {
+  font-size: 13.5px;
+  color: var(--text);
+}
+.orient__act {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--slop);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.orient__act:hover {
+  text-decoration: underline;
+}
+.orient__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.orient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+.orient-chip:hover {
+  border-color: var(--slop-deep);
+  color: var(--text);
+}
+.orient-chip.is-on {
+  background: color-mix(in srgb, var(--slop) 14%, var(--card));
+  border-color: var(--slop);
+  color: var(--text);
+}
+.orient-chip svg {
+  flex: none;
+}
+.orient__hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 9px 0 0;
+}
+.orient__fixed {
+  margin-top: 2px;
+}
+
+/* --- Thumbnail (cover image) control on the draft page ------------------- */
+.thumb-control {
+  margin-top: 18px;
+}
+/* The cover box doubles as the drop / click-to-browse / paste target — same
+   language as the Serve-slop box (.slop-drop), sized to the 16:10 card thumbnail.
+   Upload is the hero path here; "Use current frame" is a secondary chip below. */
+.thumb-drop {
+  position: relative;
+  width: 100%;
+  max-width: 220px;
+  aspect-ratio: 16 / 10;
+  margin-top: 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 55%, var(--card));
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+.thumb-drop:hover {
+  border-color: var(--slop-deep);
+  color: var(--text);
+}
+.thumb-drop:focus-visible {
+  outline: none;
+  border-color: var(--slop);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--slop) 55%, transparent);
+}
+.thumb-drop.has-cover {
+  border-style: solid;
+}
+.thumb-drop.is-busy {
+  cursor: default;
+}
+/* Active drag — green solid ring + glow, mirroring .slop-drop.is-drag. */
+.thumb-drop.is-drag {
+  border-color: var(--slop);
+  border-style: solid;
+  background: color-mix(in srgb, var(--slop) 9%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--slop),
+    0 0 24px -8px color-mix(in srgb, var(--slop) 55%, transparent);
+}
+.thumb-drop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.thumb-drop__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  padding: 14px;
+}
+.thumb-drop__icon {
+  opacity: 0.85;
+  margin-bottom: 2px;
+}
+.thumb-drop__hint {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--text);
+}
+.thumb-drop__sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  opacity: 0.8;
+}
+/* Cover present → darken on hover/focus and invite a replace. */
+.thumb-drop__veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, #000 50%, transparent);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.thumb-drop.has-cover:hover .thumb-drop__veil,
+.thumb-drop.has-cover:focus-visible .thumb-drop__veil {
+  opacity: 1;
+}
+.thumb-drop__veiltext {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+/* Auto-grabbed frame → the "Replace" prompt STAYS visible (it isn't the creator's
+   pick): a soft bottom scrim with the label anchored low, so the image still reads
+   but the call-to-replace never hides behind a hover. */
+.thumb-drop__veil.is-persistent {
+  opacity: 1;
+  background: linear-gradient(to top, color-mix(in srgb, #000 64%, transparent), transparent 58%);
+  align-items: end;
+  padding-bottom: 7px;
+}
+.thumb-drop__busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* Secondary actions under the box — pills that echo the Display card's chips. */
+.thumb-control__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.thumb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease,
+    transform 120ms ease;
+}
+.thumb-chip:hover:not(:disabled) {
+  border-color: var(--slop-deep);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+.thumb-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.thumb-chip--danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--vermilion) 65%, var(--border));
+  color: var(--vermilion);
+}
+
+/* One honest, discoverable line under the box that names the paste-a-screenshot
+   path with its real shortcut — so paste no longer feels broken (there's no field
+   to paste into; the page-level listener catches it anywhere). */
+.thumb-tip {
+  margin: 9px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+/* --- Crop modal --------------------------------------------------------- */
+.crop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 11, 7, 0.72);
+  padding: 16px;
+}
+.crop-modal {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  max-width: 92vw;
+}
+.crop-modal__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+.crop-box {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #0a0b07;
+  touch-action: none;
+  cursor: grab;
+}
+.crop-box:active {
+  cursor: grabbing;
+}
+.crop-box__img {
+  position: absolute;
+  user-select: none;
+  -webkit-user-drag: none;
+  max-width: none;
+}
+.crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--text-dim);
+}
+.crop-zoom input {
+  flex: 1;
+}
+.crop-modal__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* ---- mobile-friendly flag: checkbox, badge, card overlay ---- */
+.checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox-field input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--slop);
+  cursor: pointer;
+}
+
+/* ---- draft: "test it on your phone" card ---- */
+.mobile-test {
+  /* Match the gap below it (preview-publish margin-top: 28) so it's not crowded
+     against the Update preview / Clear code buttons above. */
+  margin-top: 28px;
+  padding: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* Collapsed by default — the QR + link + checkbox is a side errand, so it folds
+   away to keep the edit page scannable; the summary row is the toggle. */
+.mobile-test__summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.mobile-test__summary::-webkit-details-marker {
+  display: none;
+}
+.mobile-test__summary::after {
+  content: '▾';
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.mobile-test[open] .mobile-test__summary::after {
+  content: '▴';
+}
+.mobile-test[open] .mobile-test__summary {
+  margin-bottom: 12px;
+}
+
+.mobile-test__title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mobile-test__body {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-top: 10px;
+}
+
+/* QR codes scan most reliably as dark-on-white, so it sits on a white tile. */
+.mobile-test__qr {
+  flex: 0 0 auto;
+  background: #fff;
+  padding: 8px;
+  border-radius: 10px;
+  line-height: 0;
+}
+
+.mobile-test__link {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mobile-test__link .share-copy {
+  margin: 0 0 10px;
+}
+
+@media (max-width: 560px) {
+  .mobile-test__body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mobile-test__qr {
+    align-self: center;
+  }
+}
+
+/* ---- "Play on mobile" QR popup (game page) ---- */
+/* ============================================================
+   Mobile-check popup — the flagship community-signal surface: scan to test
+   on a phone, then vote works (green) / nope (red). Expressive brand moment.
+   ============================================================ */
+.mobile-check {
+  width: 100%;
+  max-width: 380px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px 22px 22px;
+  position: relative;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.mobile-check__title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  margin: 0 0 4px;
+}
+
+.mobile-check__sub {
+  color: var(--text-dim);
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0 0 16px;
+}
+
+.mobile-check__qr {
+  margin: 0 auto 18px;
+  width: max-content;
+  background: #fff;
+  padding: 10px;
+  border-radius: 12px;
+  line-height: 0;
+}
+
+/* Live consensus bar — green "works" vs red "nope", widths track the tally. */
+.mc-tally {
+  margin: 0 0 14px;
+}
+
+.mc-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.mc-bar__yes,
+.mc-bar__no {
+  min-width: 4px;
+  transition: flex-grow 320ms cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+.mc-bar__yes {
+  background: var(--slop);
+}
+.mc-bar__no {
+  background: var(--vermilion);
+}
+
+.mc-tally__legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 7px;
+  font-size: 12px;
+}
+.mc-tally__yes {
+  color: var(--slop);
+  font-weight: 600;
+}
+.mc-tally__no {
+  color: var(--vermilion);
+  font-weight: 600;
+}
+.mc-tally__total {
+  color: var(--text-dim);
+}
+
+.mc-empty {
+  color: var(--text-dim);
+  font-size: 12.5px;
+  margin: 0 0 14px;
+}
+
+/* Disputed warning — soft amber flag (matches the disputed badge tint). */
+.mc-warning {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: #f0c14b;
+  background: color-mix(in srgb, #e3b341 14%, transparent);
+  border: 1px solid color-mix(in srgb, #e3b341 40%, var(--border));
+  border-radius: var(--radius);
+}
+
+/* The vote — big tappable works / nope, colours echoing up/down vote. */
+.mc-vote {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.mc-vote__btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 11px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-dim);
+  transition: transform 120ms ease, border-color 120ms ease, color 120ms ease,
+    background 120ms ease, box-shadow 120ms ease;
+}
+.mc-vote__btn:hover {
+  transform: translateY(-1px);
+  color: var(--text);
+}
+.mc-vote__icon {
+  font-size: 15px;
+}
+.mc-vote__btn--yes:hover {
+  border-color: var(--slop);
+}
+.mc-vote__btn--no:hover {
+  border-color: var(--vermilion);
+}
+.mc-vote__btn--yes.is-on {
+  background: color-mix(in srgb, var(--slop) 18%, var(--bg));
+  border-color: var(--slop);
+  color: var(--slop);
+  box-shadow: 0 0 0 1px var(--slop),
+    0 0 14px color-mix(in srgb, var(--slop) 35%, transparent);
+}
+.mc-vote__btn--no.is-on {
+  background: color-mix(in srgb, var(--vermilion) 18%, var(--bg));
+  border-color: var(--vermilion);
+  color: var(--vermilion);
+  box-shadow: 0 0 0 1px var(--vermilion),
+    0 0 14px color-mix(in srgb, var(--vermilion) 35%, transparent);
+}
+
+.mc-claim {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  margin: 0;
+}
+
+/* ---- draft: heading + live auto-save status ---- */
+.preview-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.save-status {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--text-dim);
+  transition: color 140ms ease;
+}
+
+.save-status--saved {
+  color: var(--slop);
+}
+
+.save-status--error {
+  color: #e5604d;
+}
+
+/* Live edit, unsaved working copy — a calm amber "you have pending changes". */
+.save-status--dirty {
+  color: #e3b341;
+}
+
+.device-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.device-badge__icon {
+  font-size: 12.5px;
+  line-height: 1;
+}
+
+/* Clickable badge (game page): opens the "play on mobile" QR popup. */
+.device-badge--btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 2px 9px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.device-badge--btn:hover {
+  border-color: var(--slop);
+  color: var(--text);
+}
+
+/* Community verdict on the clickable game-page badge: confirms → green,
+   disputes → amber (⚠). Unverified stays the base grey. */
+.device-badge--btn.device-badge--confirmed {
+  border-color: color-mix(in srgb, var(--slop) 45%, var(--border));
+  color: var(--slop);
+}
+.device-badge--disputed {
+  border-color: color-mix(in srgb, #e3b341 55%, var(--border));
+  color: #e3b341;
+}
+.device-badge--disputed:hover {
+  border-color: #e3b341;
+  color: #f0c14b;
+}
+
+/* Read-only hover preview bubble on the feed-card badge — a glanceable green/red
+   vote split, visual only (nothing to click). Sits above the badge, inside the
+   card body, so the card's overflow:hidden never clips it. */
+.device-badge__preview {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 130px;
+  padding: 8px 9px;
+  background: var(--card-raised, #262b1d);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 130ms ease, transform 130ms ease;
+}
+.feed-card__device-tag:hover .device-badge__preview {
+  opacity: 1;
+  transform: translateY(0);
+}
+.device-badge__preview-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.device-badge__preview .dp-yes {
+  background: var(--slop);
+  min-width: 3px;
+}
+.device-badge__preview .dp-no {
+  background: var(--vermilion);
+  min-width: 3px;
+}
+.device-badge__preview-label {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* "Mobile friendly" flag — moved off the thumbnail into the card's metadata
+   row, sitting inline right after the plays stat as a subtle green chip. */
+.feed-card__device-tag {
+  align-self: center;
+  position: relative; /* anchor for the hover preview bubble */
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text-dim) 9%, transparent);
+  color: var(--text-dim);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+}
+
+/* Community verdict colours: confirms → green, disputes → amber (⚠). Below the
+   vote threshold / no reports → the neutral grey above. */
+.feed-card__device-tag.device-badge--confirmed {
+  border-color: color-mix(in srgb, var(--slop) 35%, var(--border));
+  background: color-mix(in srgb, var(--slop) 12%, transparent);
+  color: color-mix(in srgb, var(--slop) 70%, var(--text));
+}
+.feed-card__device-tag.device-badge--disputed {
+  border-color: color-mix(in srgb, #e3b341 50%, var(--border));
+  background: color-mix(in srgb, #e3b341 12%, transparent);
+  color: #e3b341;
+}
+
+.submit-form__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+/* ============================================================
+   Submit — the one "drop your slop" box: paste code, paste a link, or drop a
+   file. Auto-detects which, with reactive feedback. (Zip unpack = next step.)
+   ============================================================ */
+.slop-drop {
+  position: relative;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--bg) 55%, var(--card));
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+.slop-drop.is-drag {
+  border-color: var(--slop);
+  border-style: solid;
+  background: color-mix(in srgb, var(--slop) 9%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--slop),
+    0 0 24px -8px color-mix(in srgb, var(--slop) 55%, transparent);
+}
+
+.slop-drop__input {
+  display: block;
+  width: 100%;
+  min-height: 230px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-lg);
+  resize: vertical;
+}
+.slop-drop__input:focus {
+  outline: none;
+}
+
+/* Empty-state cues sit ON TOP of the textarea (pointer-events: none) so you can
+   still click straight in and type/paste — only "browse files" is clickable. */
+.slop-drop__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  padding: 18px;
+  pointer-events: none;
+}
+.slop-drop__hint {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 21px;
+  color: var(--text);
+}
+.slop-drop__sub {
+  margin: 0;
+  max-width: 320px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.slop-drop__browse {
+  pointer-events: auto;
+  appearance: none;
+  margin-top: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 15px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+.slop-drop__browse:hover {
+  border-color: var(--slop);
+  transform: translateY(-1px);
+}
+.slop-drop__cues {
+  display: flex;
+  gap: 14px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--text-dim);
+  opacity: 0.75;
+}
+
+.slop-drop__clear {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  appearance: none;
+  border: 0;
+  width: 24px;
+  height: 24px;
+  line-height: 1;
+  border-radius: 6px;
+  background: var(--card-raised, #262b1d);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+.slop-drop__clear:hover {
+  color: var(--text);
+}
+
+/* Reactive detection line — calm + informative, brand-light. */
+.slop-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 9px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--slop) 72%, var(--text));
+}
+.slop-status__file {
+  color: var(--text-dim);
+}
+
+/* Non-error guidance (e.g. "zip coming next") — amber, not alarming red. */
+.submit-notice {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  color: #e3b341;
+  background: color-mix(in srgb, #e3b341 12%, transparent);
+  border: 1px solid color-mix(in srgb, #e3b341 35%, var(--border));
+}
+
+/* "What can I upload?" — the FAQ, inline + collapsed, at the point of need. */
+.upload-faq {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--card) 70%, var(--bg));
+}
+.upload-faq > summary {
+  cursor: pointer;
+  padding: 10px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  list-style: none;
+}
+.upload-faq > summary::-webkit-details-marker {
+  display: none;
+}
+.upload-faq > summary::after {
+  content: ' ▾';
+  color: var(--text-dim);
+}
+.upload-faq[open] > summary::after {
+  content: ' ▴';
+}
+.upload-faq__body {
+  padding: 2px 13px 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.upload-faq__body p {
+  margin: 0 0 8px;
+}
+.upload-faq__body p:last-child {
+  margin-bottom: 0;
+}
+.upload-faq__body strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.upload-faq__body code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  background: var(--bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+/* ============================================================
+   Game detail: play hero
+   ============================================================ */
+
+.game-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* All state notices (lifecycle status + the owner's unserved-edits cue) stack here,
+   directly above the frame, so every banner shares one predictable spot. Only
+   rendered when there's something to show, so a plain published game gets no
+   phantom flex gap. The margin resets are scoped here so the standalone
+   `.status-banner`/`.edit-banner` elsewhere (e.g. the success banner) keep theirs. */
+.game-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.game-notices .status-banner {
+  margin-top: 0;
+}
+
+.game-notices .edit-banner {
+  margin: 0;
+}
+
+/* Letterbox stage; the game inside is scaled to fit (dims set inline per game). */
+/* Full-width wrapper (used to measure available width). */
+.play-area {
+  width: 100%;
+}
+
+/* Editor preview wrapper. Plain block; the click-point stability when toggling
+   orientation is handled by scroll compensation in PreviewPage, not layout. */
+
+/* --- Full-window "theater" (/play/<slug>) -------------------------------- */
+/* A fixed overlay above the site chrome (header z-index 100); below the modal /
+   pseudo-fullscreen layers (9999) so a fullscreen fallback still wins. The
+   GamePlayer runs in fillViewport mode here, so it sizes its box to the whole
+   window — we just need the stage to FILL this overlay and center the box
+   (letterbox), the way :fullscreen does. */
+.play-page {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: #0a0b07;
+}
+.play-page__stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.play-page__stage .play-area {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.play-page__stage .play-stage {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  background: #0a0b07;
+}
+
+/* Unobtrusive floating controls: back-to-GAMESLOP, the title, and (for URL
+   games) an escape hatch to the original site. Overlays the game; dimmed at
+   rest, full strength on hover. */
+.play-page__bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3010;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  opacity: 0.55;
+  transition: opacity 140ms ease;
+}
+.play-page__bar:hover,
+.play-page__bar:focus-within {
+  opacity: 1;
+}
+.play-page__back,
+.play-page__orig {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--text);
+  text-decoration: none;
+  background: rgba(10, 11, 7, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 13px;
+  backdrop-filter: blur(4px);
+}
+.play-page__back:hover,
+.play-page__orig:hover {
+  border-color: var(--slop);
+  color: var(--slop);
+}
+.play-page__title {
+  color: var(--text-dim);
+  font-size: 12px;
+  background: rgba(10, 11, 7, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 13px;
+  backdrop-filter: blur(4px);
+  max-width: 38vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .play-page__title {
+    display: none;
+  }
+}
+
+/* The stage is a plain block sized to the game and centered with margin auto —
+   block elements honor an explicit width (flex items get stretched by min-content). */
+.play-stage {
+  position: relative;
+  margin: 0 auto;
+  max-width: 100%;
+  background: #0a0b07;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/* Only fullscreen centers its (smaller) box on black. */
+.play-stage:fullscreen,
+.play-stage--pseudo-fs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.play-stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+
+/* iOS Safari fallback: fixed full-viewport overlay (uses dynamic vh for mobile) */
+.play-stage--pseudo-fs {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.play-stage__box {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Cabinet letterbox bars — only visible where the inner screen is smaller than the
+     declared shape (a fixed/page game in a non-matching cabinet). */
+  background: #0a0b07;
+}
+
+/* The inner game "screen": sized to the game's on-screen rect and centered in the
+   cabinet by .play-stage__box's flexbox. Fills the cabinet for responsive /
+   natural-shape games (no bars); smaller for a letterboxed fixed/page game. */
+.play-stage__screen {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+
+/* Read-only "Detected: <type>" caption + one-line explainer under the shape summary. */
+.orient__type {
+  margin-top: 6px;
+  max-width: 60ch;
+}
+
+/* Field-of-view (magnify/expand) control — only shown for responsive games. */
+.orient__fov {
+  margin-top: 12px;
+}
+
+/* Advanced reveal (holds the Custom shape, kept off the main rail). */
+.orient__adv {
+  margin-top: 8px;
+}
+.orient__advbody {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Custom-aspect ratio input (shown when the Custom shape chip is on). */
+.orient__custom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.orient__custom input {
+  width: 64px;
+}
+
+/* --- Display card: sections, segmented fullscreen lever, outcome line ----- */
+/* A labelled section within the Display card (Shape / In fullscreen). */
+.orient__sec {
+  margin-top: 14px;
+}
+.orient__seclabel {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
+  margin-bottom: 9px;
+}
+/* Hairline that separates In fullscreen from Shape. */
+.orient__sec--divided {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 16px;
+}
+
+/* Binary fullscreen lever — a segmented control (one of two), distinct from the
+   multi-select shape chips. Calm management tier: green only marks the active half. */
+.seg {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.seg__btn {
+  appearance: none;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  padding: 6px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.seg__btn:hover {
+  color: var(--text);
+}
+.seg__btn.is-on {
+  background: color-mix(in srgb, var(--slop) 16%, var(--card));
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Plain-English outcome line under the fullscreen lever. */
+.orient__echo {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  margin: 11px 0 0;
+}
+.orient__echo svg {
+  flex: none;
+  margin-top: 1px;
+  opacity: 0.8;
+}
+
+/* Covers the game while it sizes itself, so the player never visibly resizes. */
+.play-stage__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #0a0b07;
+}
+
+/* Player controls (orientation + fullscreen + open-in-new-tab), grouped
+   top-right. Always visible so players can discover them without guessing;
+   slightly dimmed at rest, full strength on hover/focus. */
+.play-stage__controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  opacity: 0.78;
+  transition: opacity 140ms ease;
+}
+
+.play-stage:hover .play-stage__controls,
+.play-stage:focus-within .play-stage__controls {
+  opacity: 1;
+}
+
+/* On touch / no-hover devices, keep the controls faintly visible (there's no
+   hover to reveal them). The orientation toggle STAYS — it switches the player's
+   box shape (portrait/landscape), which rotating the phone doesn't do, and
+   setting orientation is the whole point of the mobile test. */
+@media (hover: none) {
+  .play-stage__controls {
+    opacity: 0.85;
+  }
+}
+
+.play-stage__ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: rgba(20, 22, 14, 0.72);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none; /* the pop-out control is an <a> — no link underline */
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.play-stage__ctl:hover {
+  color: var(--slop);
+  border-color: var(--slop);
+}
+
+.game-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #0a0b07;
+}
+
+.game-frame--broken {
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.status-banner {
+  margin-top: 10px;
+  background: color-mix(in srgb, var(--vermilion) 16%, var(--card));
+  border: 1px solid var(--vermilion);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.game-detail__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.byline {
+  color: var(--text-dim);
+  font-size: 13.5px;
+}
+
+.creator-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--text);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.creator-link img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.creator-link:hover {
+  color: var(--slop);
+}
+
+/* ============================================================
+   Action bar
+   ============================================================ */
+
+.action-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Bare vote arrows — no pill, no per-icon box. The whole reaction row speaks
+   one language: grey line icons that fill their own colour on activation.
+   Grouping is done with spacing alone. */
+.vote-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.vote-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 120ms ease, transform 120ms ease;
+}
+
+/* Lift on hover so the controls feel raised and tappable. */
+.vote-btn:hover {
+  transform: translateY(-1px) scale(1.08);
+}
+
+/* Colored hover hint so each arrow's meaning reads before you click */
+.vote-btn.up:hover {
+  color: var(--slop);
+}
+
+.vote-btn.down:hover {
+  color: var(--vermilion);
+}
+
+/* Active vote = the triangle fills its colour (no background). */
+.vote-btn.up.is-active {
+  color: var(--slop);
+}
+
+.vote-btn.down.is-active {
+  color: var(--vermilion);
+}
+
+.vote-score {
+  min-width: 28px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+  transition: color 120ms ease, text-shadow 120ms ease;
+}
+
+/* Score tints to match the active vote so the count belongs to the state. */
+.vote-score.is-up {
+  color: var(--slop);
+  text-shadow: 0 0 7px color-mix(in srgb, var(--slop) 45%, transparent);
+}
+.vote-score.is-down {
+  color: var(--vermilion);
+  text-shadow: 0 0 7px color-mix(in srgb, var(--vermilion) 45%, transparent);
+}
+
+/* Cursed — a bare toggle, just like the favorite star: grey skull that fills
+   solid purple when cast, with the count tinting along. No border, no box. */
+.react-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 6px 3px;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 16px;
+  font-weight: 700;
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.react-toggle:hover {
+  color: color-mix(in srgb, var(--cursed) 55%, var(--text-dim));
+  transform: translateY(-1px) scale(1.06);
+}
+
+.react-toggle.is-cursed {
+  color: var(--cursed);
+}
+
+/* Block icon + flex centering kills the inline baseline gap that was floating
+   the skull above its count — now they sit perfectly side by side. */
+.react-toggle .glyph {
+  display: inline-flex;
+  align-items: center;
+}
+
+.react-toggle .mono {
+  line-height: 1;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+}
+
+/* Solid silhouette at rest (like the vote triangle) — an OUTLINE skull packed too
+   many thin lines together at this size and read as busy/silly. Now it's a clean
+   filled skull, grey at rest, recolouring to purple on cast; the big eye sockets +
+   nose punch through as holes via fillRule:evenodd in BOTH states. */
+.react-toggle .skull-path {
+  fill: currentColor;
+  stroke: none;
+  transition: fill 150ms ease, color 140ms ease;
+}
+
+.react-toggle__label {
+  font-size: inherit;
+}
+
+/* Depth — every reaction icon sits as a crisp shape lifted off the dark card;
+   the active one gains a soft brand-coloured halo so the live state draws the
+   eye without re-introducing any box. */
+.vote-btn svg,
+.react-toggle svg,
+.favorite-btn__star {
+  display: block;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+}
+
+.vote-btn.up.is-active svg {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 0 5px color-mix(in srgb, var(--slop) 55%, transparent));
+}
+.vote-btn.down.is-active svg {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 0 5px color-mix(in srgb, var(--vermilion) 55%, transparent));
+}
+.react-toggle.is-cursed svg {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 0 6px color-mix(in srgb, var(--cursed) 55%, transparent));
+}
+.favorite-btn.is-favorited .favorite-btn__star {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 0 6px color-mix(in srgb, #e3b341 60%, transparent));
+}
+
+/* ============================================================
+   Reaction micro-interactions — every reaction gets a personality
+   verb: upvote hops and flings green slop UP, downvote thuds and
+   drools red slop DOWN, cursed shudders (a hex), and counts pop on
+   change. The slop replaces a "+1/-1" — direction carries meaning.
+   All transform/opacity (no layout shift); off under reduced motion.
+   The matching star-pop lives in the .favorite-btn rules below.
+   ============================================================ */
+.react-glyph {
+  position: relative;
+  display: inline-block;
+}
+
+.react-glyph .glyph {
+  display: inline-block;
+  transform-origin: center;
+}
+
+.glyph.anim-hop {
+  animation: react-hop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.glyph.anim-thud {
+  animation: react-thud 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.glyph.anim-hex {
+  animation: react-hex 440ms ease;
+}
+
+.anim-bump {
+  display: inline-block;
+  transform-origin: center;
+  animation: react-bump 300ms ease;
+}
+
+@keyframes react-hop {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-5px) scale(1.22); }
+  65% { transform: translateY(2px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes react-thud {
+  0% { transform: translateY(0) scaleY(1); }
+  30% { transform: translateY(4px) scaleY(0.8); }
+  55% { transform: translateY(-2px) scaleY(1.05); }
+  100% { transform: translateY(0) scaleY(1); }
+}
+@keyframes react-hex {
+  0% { transform: rotate(0) scale(1); }
+  20% { transform: rotate(-13deg) scale(1.18); }
+  40% { transform: rotate(11deg) scale(1.2); }
+  60% { transform: rotate(-7deg) scale(1.1); }
+  80% { transform: rotate(4deg) scale(1.04); }
+  100% { transform: rotate(0) scale(1); }
+}
+@keyframes react-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+/* Slop droplets — two per gesture (second staggered) for a gloopier ooze. */
+.slop {
+  position: absolute;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50% 50% 50% 50% / 55% 55% 45% 45%;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: center;
+}
+.slop--up {
+  top: -2px;
+  background: var(--slop);
+}
+.slop--down {
+  bottom: -2px;
+  background: var(--vermilion);
+}
+.slop--2 {
+  left: calc(50% + 3px);
+  width: 4px;
+  margin-left: -2px;
+}
+
+.slop--up.anim {
+  animation: slop-up 700ms cubic-bezier(0.4, 0, 0.7, 0.4);
+}
+.slop--up.slop--2.anim {
+  animation: slop-up 700ms cubic-bezier(0.4, 0, 0.7, 0.4) 90ms;
+}
+.slop--down.anim {
+  animation: slop-down 720ms cubic-bezier(0.55, 0, 0.85, 0.25);
+}
+.slop--down.slop--2.anim {
+  animation: slop-down 720ms cubic-bezier(0.55, 0, 0.85, 0.25) 90ms;
+}
+
+@keyframes slop-up {
+  0% { opacity: 0; transform: translateY(2px) scaleY(0.6); }
+  18% { opacity: 1; transform: translateY(-2px) scaleY(1.7); }
+  55% { transform: translateY(-12px) scaleY(1.05); }
+  100% { opacity: 0; transform: translateY(-22px) scaleY(0.7); }
+}
+@keyframes slop-down {
+  0% { opacity: 0; transform: translateY(-2px) scaleY(0.6); }
+  18% { opacity: 1; transform: translateY(2px) scaleY(1.7); }
+  55% { transform: translateY(11px) scaleY(1.1); }
+  100% { opacity: 0; transform: translateY(20px) scaleY(0.7); }
+}
+
+/* Cursed energy bursts out of the skull on cast — a purple aura that swells
+   and dissipates from behind it (the curse escaping). Lives behind the skull:
+   the glyph is lifted to z-index 1 within the react-glyph so the aura, sitting
+   below it, halos out without ever obscuring the skull. */
+.react-toggle .glyph {
+  position: relative;
+  z-index: 1;
+}
+
+.curse-aura {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--cursed) 75%, transparent) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: center;
+}
+
+.curse-aura.anim {
+  animation: curse-aura 540ms ease-out;
+}
+
+@keyframes curse-aura {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  30% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glyph.anim-hop,
+  .glyph.anim-thud,
+  .glyph.anim-hex,
+  .anim-bump,
+  .slop.anim,
+  .curse-aura.anim {
+    animation: none !important;
+  }
+}
+
+/* ★ Favorite toggle — a personal save, not a counter. Greyed star outline that
+   fills gold when favorited (adds to the user's "Favorited slop"). A star, not a
+   heart: it reads as "save this for me" rather than a public "like". */
+.favorite-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 6px;
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.favorite-btn:hover {
+  color: #f2d479;
+  transform: translateY(-1px) scale(1.08);
+}
+
+.favorite-btn__star {
+  display: block;
+}
+
+.favorite-btn__star path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill 140ms ease;
+}
+
+.favorite-btn.is-favorited {
+  color: #e3b341;
+}
+
+.favorite-btn.is-favorited .favorite-btn__star path {
+  fill: #e3b341;
+  stroke: #e3b341;
+}
+
+/* Pop + a quick twinkle (a tiny rotational wobble) when it lights up. */
+.favorite-btn.is-favorited .favorite-btn__star {
+  animation: fav-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.favorite-btn__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@keyframes fav-pop {
+  0% { transform: scale(1) rotate(0); }
+  35% { transform: scale(1.38) rotate(-9deg); }
+  65% { transform: scale(1.05) rotate(7deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .favorite-btn.is-favorited .favorite-btn__star {
+    animation: none;
+  }
+}
+
+.report-btn {
+  color: var(--text-dim);
+}
+
+.admin-tag {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--slop);
+  border: 1px solid var(--slop);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+
+.btn--danger {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #fff;
+}
+
+.btn--block.btn--danger {
+  margin-top: 10px;
+}
+
+/* ============================================================
+   Description
+   ============================================================ */
+
+.description .section-heading {
+  margin-bottom: 10px;
+}
+
+.description__body {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--slop);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+/* ============================================================
+   Comments
+   ============================================================ */
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+
+.comment-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.comment-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comment {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.comment__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--slop);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.comment__author img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.comment__body {
+  margin: 6px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.comment__delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.comment__delete:hover {
+  color: var(--vermilion);
+  background: var(--bg);
+}
+
+.back-link {
+  font-size: 13px;
+}
+
+.back-link a {
+  color: var(--text-dim);
+}
+
+/* profile edit form */
+
+.profile-edit {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 480px;
+}
+
+.profile-edit h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+
+.profile-edit .field-label {
+  margin-top: 10px;
+}
+
+.profile-edit textarea.text-input {
+  resize: vertical;
+  min-height: 70px;
+}
+
+.handle-input {
+  position: relative;
+}
+
+.handle-input__at {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  color: var(--slop);
+  pointer-events: none;
+}
+
+.handle-input .text-input {
+  padding-left: 28px;
+}
+
+.profile-edit__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ============================================================
+   Footer + legal pages
+   ============================================================ */
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.site-footer nav {
+  display: flex;
+  gap: 16px;
+}
+
+.site-footer a {
+  color: var(--text-dim);
+}
+
+.site-footer a:hover {
+  color: var(--slop);
+}
+
+.legal {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.legal h1 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(24px, 5vw, 32px);
+  margin: 0 0 4px;
+}
+
+.legal__date {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0 0 24px;
+}
+
+.legal h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+  margin: 36px 0 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+.legal p,
+.legal li {
+  font-size: 14.5px;
+  color: var(--text);
+  line-height: 1.65;
+}
+
+/* Green "›" bullets (matching the FAQ), bright label over dimmer detail. */
+.legal ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.legal li {
+  position: relative;
+  padding-left: 18px;
+  margin-bottom: 10px;
+  color: var(--text-dim);
+}
+
+.legal li::before {
+  content: '›';
+  position: absolute;
+  left: 0;
+  color: var(--slop);
+  font-weight: 700;
+}
+
+.legal li strong {
+  color: var(--text);
+}
+
+/* FAQ: question/answer blocks — scannable rhythm, not a wall of paragraphs.
+   Bright question on its own line (with a green marker) over a dimmer answer,
+   and section headers get a divider so the page chunks at a glance. */
+/* Bump specificity past `.legal p` (0,1,1) so the dim answer colour wins. */
+.faq .faq__lead {
+  color: var(--text-dim);
+  margin: 0 0 14px;
+}
+.faq__item {
+  margin: 0 0 17px;
+}
+.faq__q {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+  margin: 0 0 4px;
+}
+.faq__q::before {
+  content: '›';
+  color: var(--slop);
+  font-weight: 700;
+  margin-right: 8px;
+}
+.faq .faq__a {
+  font-size: 14px;
+  color: var(--text-dim);
+  line-height: 1.6;
+  margin: 0;
+}
+.faq__a code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--bg);
+  padding: 1px 5px;
+  border-radius: 4px;
+}

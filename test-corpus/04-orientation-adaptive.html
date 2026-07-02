@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<!-- viewport-fit + user-scalable=no so mobile rotation maps cleanly to our layout logic -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Slop Snacker — orientation adaptive</title>
+<style>
+  :root{
+    --bg:#15140f; --panel:#211f17; --ink:#efe9d6; --muted:#9b937c;
+    --line:#3a3625; --green:#7bd86b; --purple:#a878ff; --warn:#ff6b6b;
+    --font-display:"Bricolage Grotesque",system-ui,sans-serif;
+    --font-ui:Inter,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:var(--font-ui);overflow:hidden;touch-action:manipulation}
+
+  /* The shell flips between row (landscape) and column (portrait).
+     This is the visible re-layout: not just bars, the panel actually moves. */
+  #shell{display:flex;width:100vw;height:100vh;gap:8px;padding:8px}
+  #shell.landscape{flex-direction:row}     /* field LEFT  | panel RIGHT */
+  #shell.portrait {flex-direction:column}  /* field TOP   / panel BELOW */
+
+  /* Field grows to fill remaining space; canvas tracks it exactly. */
+  #field{position:relative;flex:1 1 auto;min-width:0;min-height:0;
+    background:#0e0d09;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+
+  /* Panel is fixed-ish on its cross axis, fluid on the main axis. */
+  #panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:14px;display:flex;gap:10px;justify-content:space-between}
+  #shell.landscape #panel{flex:0 0 180px;flex-direction:column}      /* tall side column */
+  #shell.portrait  #panel{flex:0 0 96px; flex-direction:row;align-items:center;flex-wrap:wrap}
+
+  .stat{display:flex;flex-direction:column;gap:2px}
+  .stat b{font-family:var(--font-display);font-size:26px;line-height:1;color:var(--green)}
+  .stat.time b{color:var(--purple)}
+  .stat small{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  #orient{margin-top:auto;font-size:11px;color:var(--muted);letter-spacing:.05em}
+  #shell.portrait #orient{margin-top:0;margin-left:auto}
+
+  button{font-family:var(--font-display);font-weight:600;cursor:pointer;
+    background:var(--green);color:#10210c;border:none;border-radius:10px;
+    padding:10px 14px;font-size:15px}
+  button:active{transform:translateY(1px)}
+  #flip{background:transparent;color:var(--ink);border:1px solid var(--line);font-size:13px}
+
+  /* Centered overlay for start / game-over, lives inside the field. */
+  #overlay{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:12px;text-align:center;
+    background:rgba(14,13,9,.82);padding:20px}
+  #overlay h1{font-family:var(--font-display);margin:0;font-size:clamp(22px,6vw,40px)}
+  #overlay p{margin:0;color:var(--muted);max-width:340px}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="shell">
+  <div id="field">
+    <canvas id="cv"></canvas>
+    <div id="overlay">
+      <h1>Slop Snacker</h1>
+      <p>Tap, click, or press <b>SPACE</b> to catch falling slop before it drops. Rotate your device — the panel rearranges. 20 seconds!</p>
+      <button id="start">Start</button>
+    </div>
+  </div>
+  <div id="panel">
+    <div class="stat"><b id="score">0</b><small>Score</small></div>
+    <div class="stat time"><b id="time">20</b><small>Seconds</small></div>
+    <button id="flip">Flip layout</button>
+    <div id="orient">layout: —</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const field = document.getElementById('field'), shell = document.getElementById('shell');
+  const $score = document.getElementById('score'), $time = document.getElementById('time');
+  const $orient = document.getElementById('orient'), overlay = document.getElementById('overlay');
+
+  // --- State (all in memory; no storage APIs) ---
+  let W = 0, H = 0, dpr = 1;          // canvas buffer / css sizing
+  let forceLayout = null;             // null = auto from aspect; else 'landscape'/'portrait' (manual toggle)
+  let targets = [], pops = [];        // falling targets + pop animations
+  let score = 0, timeLeft = 20, spawnT = 0, running = false, last = 0;
+
+  // --- Layout: pick landscape vs portrait from CONTAINER aspect, re-lay-out live. ---
+  function applyLayout(){
+    const auto = window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait';
+    const mode = forceLayout || auto;
+    shell.classList.toggle('landscape', mode === 'landscape');
+    shell.classList.toggle('portrait',  mode === 'portrait');
+    $orient.textContent = 'layout: ' + mode + (forceLayout ? ' (locked)' : ' (auto)');
+    resizeCanvas();
+  }
+
+  // Canvas buffer tracks the field's real pixel size (fluid + crisp on HiDPI).
+  function resizeCanvas(){
+    const r = field.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, Math.round(r.width));
+    H = Math.max(1, Math.round(r.height));
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
+  }
+
+  // --- Targets ---
+  function spawn(){
+    const rad = 18 + Math.random() * 16;
+    targets.push({
+      x: rad + Math.random() * (W - rad * 2),
+      y: -rad,
+      r: rad,
+      vy: 60 + Math.random() * 80 + (20 - timeLeft) * 4, // speeds up over time
+      hue: Math.random() < .25 // a quarter are "cursed purple" worth double
+    });
+  }
+
+  function pointHit(px, py){
+    // Topmost (last drawn) target wins; reward small targets more.
+    for (let i = targets.length - 1; i >= 0; i--){
+      const t = targets[i], dx = px - t.x, dy = py - t.y;
+      if (dx*dx + dy*dy <= t.r * t.r){
+        const gain = (t.hue ? 2 : 1) * Math.max(1, Math.round(30 / t.r * 5));
+        score += gain;
+        $score.textContent = score;
+        pops.push({x:t.x, y:t.y, r:t.r, a:1, hue:t.hue});
+        targets.splice(i, 1);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Map a client (page) coordinate into field/canvas CSS-pixel space.
+  function toLocal(clientX, clientY){
+    const r = field.getBoundingClientRect();
+    return [clientX - r.left, clientY - r.top];
+  }
+
+  // --- Input: pointer covers mouse + touch; keyboard SPACE catches lowest target ---
+  cv.addEventListener('pointerdown', e => {
+    if (!running) return;
+    const [x, y] = toLocal(e.clientX, e.clientY);
+    pointHit(x, y);
+  });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space'){
+      e.preventDefault();
+      if (!running){ startGame(); return; }
+      // catch the lowest (most urgent) target
+      let lowest = -1, ly = -Infinity;
+      targets.forEach((t,i) => { if (t.y > ly){ ly = t.y; lowest = i; } });
+      if (lowest >= 0) pointHit(targets[lowest].x, targets[lowest].y);
+    }
+  });
+
+  document.getElementById('start').addEventListener('click', startGame);
+  document.getElementById('flip').addEventListener('click', () => {
+    // Manual override that mimics GameSlop's orientation toggle.
+    const cur = forceLayout || (window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait');
+    forceLayout = cur === 'landscape' ? 'portrait' : 'landscape';
+    applyLayout();
+  });
+
+  function startGame(){
+    score = 0; timeLeft = 20; targets = []; pops = []; spawnT = 0; running = true;
+    $score.textContent = '0'; $time.textContent = '20';
+    overlay.classList.add('hide');
+    last = performance.now();
+  }
+
+  function endGame(){
+    running = false;
+    overlay.querySelector('h1').textContent = 'Time! ' + score + ' pts';
+    overlay.querySelector('p').textContent = 'You snacked ' + score + ' points of slop. Rotate or Flip layout, then go again.';
+    overlay.querySelector('button').textContent = 'Play again';
+    overlay.classList.remove('hide');
+  }
+
+  // --- Main loop ---
+  function frame(now){
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+
+    if (running){
+      timeLeft -= dt;
+      if (timeLeft <= 0){ timeLeft = 0; endGame(); }
+      $time.textContent = Math.ceil(timeLeft);
+
+      // spawn cadence quickens as the clock runs down
+      spawnT -= dt;
+      if (spawnT <= 0){ spawn(); spawnT = Math.max(0.35, 0.9 - (20 - timeLeft) * 0.03); }
+
+      for (let i = targets.length - 1; i >= 0; i--){
+        targets[i].y += targets[i].vy * dt;
+        if (targets[i].y - targets[i].r > H) targets.splice(i, 1); // missed, no penalty (chill)
+      }
+    }
+
+    // draw
+    ctx.clearRect(0, 0, W, H);
+
+    // subtle floor line so falling feels grounded
+    ctx.strokeStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.moveTo(0, H - 1); ctx.lineTo(W, H - 1); ctx.stroke();
+
+    targets.forEach(t => {
+      ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+      ctx.fillStyle = t.hue ? '#a878ff' : '#7bd86b';
+      ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+      // little face dot for character
+      ctx.fillStyle = 'rgba(0,0,0,.5)';
+      ctx.beginPath(); ctx.arc(t.x - t.r*.25, t.y - t.r*.15, t.r*.12, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(t.x + t.r*.25, t.y - t.r*.15, t.r*.12, 0, Math.PI*2); ctx.fill();
+    });
+
+    // pop rings
+    for (let i = pops.length - 1; i >= 0; i--){
+      const p = pops[i]; p.a -= dt * 2.5; p.r += dt * 90;
+      if (p.a <= 0){ pops.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.a);
+      ctx.lineWidth = 3; ctx.strokeStyle = p.hue ? '#a878ff' : '#7bd86b';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  // --- Wire up resize / rotation. ResizeObserver catches container changes
+  //     (incl. GameSlop's orientation toggle resizing the frame). ---
+  if (window.ResizeObserver){
+    new ResizeObserver(() => resizeCanvas()).observe(field);
+  }
+  window.addEventListener('resize', applyLayout);
+  window.addEventListener('orientationchange', applyLayout);
+
+  applyLayout();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

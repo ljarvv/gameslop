@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fixed Pong 720x540</title>
+<style>
+  /* Dark page; the game ignores window size and never scales itself.
+     The canvas is a FIXED 720x540 buffer, centered. */
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #15171c;
+    color: #e6e6e6;
+    font-family: system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* No CSS sizing on the canvas -> it renders at its intrinsic 720x540.
+     This is the whole point: the buffer is identical no matter the container. */
+  canvas {
+    display: block;
+    background: #0c0e12;
+    border: 1px solid #2a2e38;
+    image-rendering: pixelated; /* crisp retro look if a host ever scales it */
+    touch-action: none;        /* we handle touch ourselves */
+  }
+</style>
+</head>
+<body>
+<!-- Hardcoded buffer size. NEVER changed by any handler. -->
+<canvas id="c" width="720" height="540"></canvas>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- Fixed dimensions (must match the canvas attributes exactly) ----
+  const W = 720, H = 540;
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+
+  // ---- Game constants ----
+  const PADDLE_W = 14, PADDLE_H = 90, PADDLE_X = 30; // player paddle on the left
+  const AI_X = W - PADDLE_X - PADDLE_W;              // AI paddle on the right
+  const BALL_R = 9;
+  const WIN_SCORE = 5;
+  const AI_SPEED = 4.6; // capped so the AI is beatable
+
+  // ---- Mutable state ----
+  let playerY = H / 2 - PADDLE_H / 2;
+  let aiY = H / 2 - PADDLE_H / 2;
+  let ball, playerScore, aiScore, over, winner;
+
+  function resetBall(dir) {
+    // Serve toward `dir` (-1 = to player, +1 = to AI) with a random angle.
+    const angle = (Math.random() * 0.6 - 0.3); // small vertical spread
+    const speed = 5.5;
+    ball = {
+      x: W / 2,
+      y: H / 2,
+      vx: Math.cos(angle) * speed * dir,
+      vy: Math.sin(angle) * speed
+    };
+  }
+
+  function newGame() {
+    playerScore = 0;
+    aiScore = 0;
+    over = false;
+    winner = "";
+    playerY = H / 2 - PADDLE_H / 2;
+    aiY = H / 2 - PADDLE_H / 2;
+    resetBall(Math.random() < 0.5 ? -1 : 1);
+  }
+
+  // ---- Input: keyboard, mouse, and touch all move the player paddle ----
+  let keyUp = false, keyDown = false;
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keyUp = true;
+    if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keyDown = true;
+    if ((e.key === " " || e.key === "Enter") && over) newGame();
+    if (["ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault();
+  });
+  document.addEventListener("keyup", (e) => {
+    if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") keyUp = false;
+    if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") keyDown = false;
+  });
+
+  // Pointer events cover mouse + touch + pen uniformly.
+  let pointerActive = false;
+  function pointerToPaddle(clientY) {
+    // Map the pointer's on-screen position into the fixed 720x540 buffer,
+    // accounting for any host scaling of the displayed canvas.
+    const rect = canvas.getBoundingClientRect();
+    const scaleY = H / rect.height;
+    const localY = (clientY - rect.top) * scaleY;
+    playerY = localY - PADDLE_H / 2;
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    pointerActive = true;
+    if (over) { newGame(); return; }
+    pointerToPaddle(e.clientY);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (pointerActive) pointerToPaddle(e.clientY);
+  });
+  window.addEventListener("pointerup", () => { pointerActive = false; });
+
+  // ---- Update ----
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+  function update() {
+    if (over) return;
+
+    // Player paddle via keyboard (pointer sets it directly elsewhere).
+    const kp = 6;
+    if (keyUp) playerY -= kp;
+    if (keyDown) playerY += kp;
+    playerY = clamp(playerY, 0, H - PADDLE_H);
+
+    // Simple AI: chase the ball's vertical position, but capped in speed.
+    const aiCenter = aiY + PADDLE_H / 2;
+    if (ball.y < aiCenter - 8) aiY -= AI_SPEED;
+    else if (ball.y > aiCenter + 8) aiY += AI_SPEED;
+    aiY = clamp(aiY, 0, H - PADDLE_H);
+
+    // Move ball.
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    // Bounce off top/bottom walls.
+    if (ball.y - BALL_R < 0) { ball.y = BALL_R; ball.vy *= -1; }
+    if (ball.y + BALL_R > H) { ball.y = H - BALL_R; ball.vy *= -1; }
+
+    // Player paddle collision (left).
+    if (ball.vx < 0 &&
+        ball.x - BALL_R < PADDLE_X + PADDLE_W &&
+        ball.x - BALL_R > PADDLE_X &&
+        ball.y > playerY && ball.y < playerY + PADDLE_H) {
+      ball.x = PADDLE_X + PADDLE_W + BALL_R;
+      bounce(playerY);
+    }
+    // AI paddle collision (right).
+    if (ball.vx > 0 &&
+        ball.x + BALL_R > AI_X &&
+        ball.x + BALL_R < AI_X + PADDLE_W &&
+        ball.y > aiY && ball.y < aiY + PADDLE_H) {
+      ball.x = AI_X - BALL_R;
+      bounce(aiY);
+    }
+
+    // Scoring.
+    if (ball.x < -BALL_R) { aiScore++; checkWin(); if (!over) resetBall(1); }
+    if (ball.x > W + BALL_R) { playerScore++; checkWin(); if (!over) resetBall(-1); }
+  }
+
+  function bounce(paddleY) {
+    // Reflect horizontally and add spin based on where it hit the paddle.
+    const rel = (ball.y - (paddleY + PADDLE_H / 2)) / (PADDLE_H / 2); // -1..1
+    const speed = Math.min(Math.hypot(ball.vx, ball.vy) * 1.04, 12);  // speed up
+    const dir = ball.vx < 0 ? 1 : -1;
+    const angle = rel * 0.9; // steeper hits near the edges
+    ball.vx = Math.cos(angle) * speed * dir;
+    ball.vy = Math.sin(angle) * speed;
+  }
+
+  function checkWin() {
+    if (playerScore >= WIN_SCORE) { over = true; winner = "YOU WIN!"; }
+    else if (aiScore >= WIN_SCORE) { over = true; winner = "CPU WINS"; }
+  }
+
+  // ---- Render (always to the fixed 720x540 buffer) ----
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Center dashed net.
+    ctx.fillStyle = "#2c333f";
+    for (let y = 0; y < H; y += 28) ctx.fillRect(W / 2 - 2, y, 4, 16);
+
+    // Paddles.
+    ctx.fillStyle = "#7CFF6B"; // brand-ish green for the player
+    ctx.fillRect(PADDLE_X, playerY, PADDLE_W, PADDLE_H);
+    ctx.fillStyle = "#c9a8ff";  // cursed-purple accent for the CPU
+    ctx.fillRect(AI_X, aiY, PADDLE_W, PADDLE_H);
+
+    // Ball.
+    ctx.fillStyle = "#f5f5f5";
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Score.
+    ctx.fillStyle = "#e6e6e6";
+    ctx.font = "48px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(playerScore, W / 2 - 70, 60);
+    ctx.fillText(aiScore, W / 2 + 70, 60);
+
+    // Hints / win overlay.
+    ctx.font = "16px system-ui, sans-serif";
+    ctx.fillStyle = "#8a93a3";
+    ctx.fillText("Move: mouse / touch / W,S / arrows  -  first to " + WIN_SCORE, W / 2, H - 18);
+
+    if (over) {
+      ctx.fillStyle = "rgba(12,14,18,0.78)";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = winner === "YOU WIN!" ? "#7CFF6B" : "#c9a8ff";
+      ctx.font = "64px 'Bricolage Grotesque', system-ui, sans-serif";
+      ctx.fillText(winner, W / 2, H / 2 - 10);
+      ctx.fillStyle = "#e6e6e6";
+      ctx.font = "20px system-ui, sans-serif";
+      ctx.fillText("Tap / press Space to play again", W / 2, H / 2 + 36);
+    }
+  }
+
+  // ---- Main loop ----
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  newGame();
+  loop();
+})();
+</script>
+</body>
+</html>

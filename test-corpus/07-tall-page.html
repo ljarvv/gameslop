@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- width=device-width so on mobile the single column fills the viewport width -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slop Scroll Quiz</title>
+<style>
+  /* ---- Design tokens (dim grimy cafeteria/arcade) ---- */
+  :root{
+    --bg:#15171a; --panel:#1e2126; --panel2:#262a30; --line:#33383f;
+    --ink:#e8e6e1; --muted:#9aa0a8; --green:#54d96b; --red:#e0564f;
+    --accent:#54d96b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    /* The page itself is the tall scrolling surface — no inner scroll container,
+       so content is genuinely taller than the screen and scrolls the document.
+       This is what makes GameSlop pick the DOM-tall (fill-width + scroll) path. */
+    line-height:1.4;
+  }
+
+  /* Score bar pinned to top of the viewport while you scroll the tall column */
+  .hud{
+    position:sticky; top:0; z-index:10;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:10px; padding:12px 16px;
+    background:rgba(21,23,26,.92); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .hud h1{
+    font-family:"Bricolage Grotesque",Inter,sans-serif;
+    font-size:18px; margin:0; letter-spacing:-.02em; font-weight:800;
+  }
+  .hud .meta{font-size:12px; color:var(--muted);}
+  .score{
+    font-variant-numeric:tabular-nums; font-weight:800; font-size:18px;
+    color:var(--green);
+  }
+
+  /* Single narrow column, much taller than wide */
+  .column{max-width:520px; margin:0 auto; padding:16px 16px 120px;}
+
+  .intro{color:var(--muted); font-size:14px; margin:8px 0 20px;}
+  .intro b{color:var(--ink);}
+
+  .card{
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:18px; margin:0 0 26px;
+  }
+  .qnum{font-size:12px; color:var(--muted); font-weight:700; letter-spacing:.04em;}
+  .qtext{font-size:17px; font-weight:600; margin:6px 0 14px;}
+  .opts{display:flex; flex-direction:column; gap:10px;}
+
+  .opt{
+    appearance:none; border:1px solid var(--line); background:var(--panel2);
+    color:var(--ink); text-align:left; font:inherit; font-size:15px;
+    padding:13px 14px; border-radius:10px; cursor:pointer;
+    transition:transform .08s ease, border-color .12s ease, background .12s ease;
+  }
+  .opt:hover:not(:disabled){border-color:var(--accent); transform:translateY(-1px);}
+  .opt:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  .opt:disabled{cursor:default;}
+  .opt.correct{background:rgba(84,217,107,.16); border-color:var(--green); color:#d7ffe0;}
+  .opt.wrong{background:rgba(224,86,79,.16); border-color:var(--red); color:#ffd9d6;}
+  .opt.dim{opacity:.45;}
+  .verdict{margin-top:12px; font-size:13px; font-weight:600; min-height:1.2em;}
+  .verdict.ok{color:var(--green);} .verdict.no{color:var(--red);}
+
+  /* End card with final result + replay */
+  .endcard{
+    background:linear-gradient(160deg,#23272d,#1a1d21);
+    border:1px solid var(--line); border-radius:16px; padding:26px 18px;
+    text-align:center; margin-top:8px;
+  }
+  .endcard h2{font-family:"Bricolage Grotesque",Inter,sans-serif; margin:.2em 0; font-size:24px;}
+  .endcard .big{font-size:40px; font-weight:800; color:var(--green);
+    font-variant-numeric:tabular-nums; margin:6px 0;}
+  .endcard p{color:var(--muted); font-size:14px; margin:6px 0 18px;}
+  .replay{
+    appearance:none; border:none; cursor:pointer; font:inherit; font-weight:700;
+    background:var(--green); color:#0b1a0e; padding:13px 22px; border-radius:10px;
+    font-size:15px;
+  }
+  .replay:active{transform:translateY(1px);}
+  .hint{color:var(--muted); font-size:12px; text-align:center; margin-top:30px;}
+</style>
+</head>
+<body>
+  <!-- Pinned running score -->
+  <div class="hud">
+    <h1>Slop Scroll Quiz</h1>
+    <div>
+      <span class="meta" id="progress">0 / 8</span>
+      <span class="score" id="score">0</span>
+    </div>
+  </div>
+
+  <main class="column">
+    <p class="intro">Scroll down. Tap an answer on each card — <b>get one right, score a point</b>.
+      Eight questions, all on one tall page. Keyboard: use <b>Tab</b> then <b>Enter</b>.</p>
+    <div id="quiz"><!-- question cards injected here --></div>
+    <p class="hint">↓ keep scrolling ↓</p>
+  </main>
+
+<script>
+"use strict";
+
+// --- Quiz data: 8 questions, each with options and the correct index ---
+const QUESTIONS = [
+  {q:"What's the public verb GameSlop uses to make a game live?",
+   a:["Publish","Serve","Deploy","Launch"], c:1},
+  {q:"How many sides does a hexagon have?",
+   a:["5","6","7","8"], c:1},
+  {q:"Which planet is closest to the Sun?",
+   a:["Venus","Earth","Mercury","Mars"], c:2},
+  {q:"2 × 7 + 1 equals…",
+   a:["13","14","15","16"], c:2},
+  {q:"A null-origin sandbox forbids which of these?",
+   a:["Math","localStorage","Arrays","setTimeout"], c:1},
+  {q:"Which is a primary color of light (RGB)?",
+   a:["Yellow","Cyan","Green","Magenta"], c:2},
+  {q:"How many minutes in an hour?",
+   a:["30","60","90","100"], c:1},
+  {q:"Best snack at the slop cafeteria?",
+   a:["Pixels","Vibes","Definitely the slop","All of the above"], c:3},
+];
+
+let score = 0;
+let answered = 0;
+const quizEl = document.getElementById("quiz");
+const scoreEl = document.getElementById("score");
+const progressEl = document.getElementById("progress");
+
+// Build all cards as one long vertical column (the tall DOM content)
+function build(){
+  score = 0; answered = 0;
+  quizEl.innerHTML = "";
+  scoreEl.textContent = "0";
+  progressEl.textContent = "0 / " + QUESTIONS.length;
+
+  QUESTIONS.forEach((item, qi) => {
+    const card = document.createElement("section");
+    card.className = "card";
+
+    const num = document.createElement("div");
+    num.className = "qnum";
+    num.textContent = "QUESTION " + (qi + 1);
+
+    const qt = document.createElement("div");
+    qt.className = "qtext";
+    qt.textContent = item.q;
+
+    const opts = document.createElement("div");
+    opts.className = "opts";
+
+    const verdict = document.createElement("div");
+    verdict.className = "verdict";
+
+    item.a.forEach((label, ai) => {
+      const btn = document.createElement("button");
+      btn.className = "opt";
+      btn.type = "button";
+      btn.textContent = label;
+      // Pointer events cover both touch and mouse; buttons are keyboard-focusable
+      btn.addEventListener("click", () => choose(card, opts, verdict, item, ai));
+      opts.appendChild(btn);
+    });
+
+    card.append(num, qt, opts, verdict);
+    quizEl.appendChild(card);
+  });
+}
+
+// Handle an answer choice on a card (locks that card)
+function choose(card, opts, verdict, item, picked){
+  if (card.dataset.done) return;          // one answer per card
+  card.dataset.done = "1";
+  answered++;
+
+  const buttons = opts.querySelectorAll(".opt");
+  buttons.forEach((b, i) => {
+    b.disabled = true;
+    if (i === item.c) b.classList.add("correct");        // always show the right one
+    else if (i === picked) b.classList.add("wrong");     // mark the wrong pick
+    else b.classList.add("dim");
+  });
+
+  if (picked === item.c){
+    score++;
+    verdict.textContent = "Correct! +1";
+    verdict.classList.add("ok");
+  } else {
+    verdict.textContent = "Nope — right answer highlighted.";
+    verdict.classList.add("no");
+  }
+
+  scoreEl.textContent = String(score);
+  progressEl.textContent = answered + " / " + QUESTIONS.length;
+
+  if (answered === QUESTIONS.length) showEnd();
+}
+
+// Final result card appended to the bottom of the tall page
+function showEnd(){
+  const end = document.createElement("div");
+  end.className = "endcard";
+  const total = QUESTIONS.length;
+  let msg = "Respectable slop.";
+  if (score === total) msg = "Flawless. Chef's kiss.";
+  else if (score >= total - 2) msg = "Tasty. Almost perfect.";
+  else if (score <= 2) msg = "Yikes. Back to the kitchen.";
+
+  end.innerHTML =
+    '<h2>Tray cleared</h2>' +
+    '<div class="big">' + score + ' / ' + total + '</div>' +
+    '<p>' + msg + '</p>';
+
+  const btn = document.createElement("button");
+  btn.className = "replay";
+  btn.type = "button";
+  btn.textContent = "Play again";
+  btn.addEventListener("click", () => {
+    build();
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  end.appendChild(btn);
+  quizEl.appendChild(end);
+  // Nudge the player toward the result
+  end.scrollIntoView({behavior:"smooth", block:"center"});
+}
+
+build();
+</script>
+</body>
+</html>

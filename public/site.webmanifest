@@ -1,0 +1,12 @@
+{
+  "name": "GAMESLOP",
+  "short_name": "GAMESLOP",
+  "description": "Play free vibecoded browser games — no login, no download.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14160e",
+  "theme_color": "#14160e",
+  "icons": [
+    { "src": "/favicon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" }
+  ]
+}

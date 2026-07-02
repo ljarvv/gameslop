@@ -1,0 +1,15 @@
+-- Migration 00017 (draft test tokens) — REMOVED. Nothing to run here.
+--
+-- The original 00017_draft_test_token.sql added a `play_token` column, a
+-- `games_play_token_idx` unique index, and a `get_game_by_token(uuid)` RPC to
+-- power private `/play/:token` draft test links. That approach was abandoned in
+-- favor of testing drafts at their real `/g/<slug>` URL.
+--
+-- 00018_drafts_play_by_slug.sql SUPERSEDES this: it drops the column, index, and
+-- function (all guarded with `if exists`) and recreates `get_game_by_slug` so a
+-- draft is playable by slug for its owner/admin. Because those drops are
+-- idempotent, 00018 stands on its own — a fresh database can skip straight from
+-- 00016 to 00018.
+--
+-- This tombstone exists only so the numbering stays continuous. Do NOT recreate
+-- the token system; if you need draft testing, it already works via the slug.

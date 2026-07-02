@@ -1,0 +1,54 @@
+# GAMESLOP — we WANT to be crawled, indexed, and cited (search engines AND AI).
+# See docs/seo-strategy.md §9 (GEO). Nothing here is private; allow everything.
+
+User-agent: *
+Allow: /
+
+# AI crawlers — training + retrieval — explicitly welcomed so GameSlop can be
+# referenced by Claude, ChatGPT, Grok, Gemini, Perplexity, etc. Reach > protection.
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+Sitemap: https://gameslop.io/sitemap.xml

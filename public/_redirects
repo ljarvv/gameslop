@@ -1,0 +1,6 @@
+# SPA fallback for routes we don't prerender (e.g. /@profiles): serve the NEUTRAL
+# shell.html (no canonical/OG), NOT index.html — index.html is the prerendered HOME
+# page, whose canonical would wrongly mark every fallback route as a homepage dupe.
+# Prerendered files (/, /faq, /g/*, /tag/*) are real files and win by static precedence.
+# shell.html is emitted by scripts/prerender.mjs during the build.
+/*    /shell.html   200

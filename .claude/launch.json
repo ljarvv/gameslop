@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gameslop-dev",
+      "runtimeExecutable": "cmd.exe",
+      "runtimeArgs": ["/c", "scripts\\dev.cmd"],
+      "port": 5173
+    },
+    {
+      "name": "gameslop-preview",
+      "runtimeExecutable": "cmd.exe",
+      "runtimeArgs": ["/c", "scripts\\preview.cmd"],
+      "port": 4173
+    },
+    {
+      "name": "gameslop-dev-alt",
+      "runtimeExecutable": "cmd.exe",
+      "runtimeArgs": ["/c", "scripts\\dev-alt.cmd"],
+      "port": 5180
+    }
+  ]
+}

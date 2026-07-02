@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Lock viewport so canvas can truly fill the window on mobile -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Slop Breaker</title>
+<style>
+  /* Full-window, zero-chrome layout: the canvas IS the page.
+     html/body fill the viewport so the canvas can stretch to any shape. */
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #14110f;            /* dim grimy cafeteria backdrop */
+    touch-action: none;            /* we handle all gestures ourselves */
+    font-family: system-ui, sans-serif;
+  }
+  /* Canvas fills 100% of available width AND height — this is what makes
+     the drawing BUFFER resize with the container => detected as fluid. */
+  #c {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  "use strict";
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+
+  // Logical (CSS-pixel) size of the play area; recomputed on every resize.
+  let W = 0, H = 0, dpr = 1;
+
+  // --- Game state -----------------------------------------------------------
+  // Everything is stored in NORMALIZED coords (0..1) so the game stays fair
+  // and proportional at any aspect ratio — wide, square, or tall.
+  let paddle, ball, blocks, score, lives, state; // state: play | win | over
+  const COLS = 6, ROWS = 4;
+  const PADDLE_W = 0.18, PADDLE_H = 0.022;        // fractions of W / H
+  const BALL_R = 0.018;                            // fraction of min(W,H)
+
+  function reset() {
+    paddle = { x: 0.5, w: PADDLE_W };              // x = center, normalized
+    // Launch ball upward at a slight angle; speed is per-second, normalized.
+    ball = { x: 0.5, y: 0.78, vx: 0.28, vy: -0.45, stuck: true };
+    blocks = [];
+    for (let r = 0; r < ROWS; r++)
+      for (let col = 0; col < COLS; col++)
+        blocks.push({ c: col, r, alive: true });
+    score = 0; lives = 3; state = "play";
+  }
+  reset();
+
+  // --- Sizing: make canvas buffer = container size * dpr --------------------
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = canvas.clientWidth;
+    H = canvas.clientHeight;
+    // Backing-store buffer scales with the container -> "responsive" signal.
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    // Draw in CSS pixels; scale once so all geometry below is resolution-clean.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  window.addEventListener("orientationchange", resize);
+  resize();
+
+  // --- Input ----------------------------------------------------------------
+  let keyLeft = false, keyRight = false;
+
+  // Pointer (covers mouse + touch + pen) moves paddle to finger/cursor x.
+  function pointerMove(e) {
+    const rect = canvas.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;        // 0..1
+    paddle.x = Math.min(1 - paddle.w / 2, Math.max(paddle.w / 2, px));
+  }
+  canvas.addEventListener("pointermove", pointerMove);
+  canvas.addEventListener("pointerdown", (e) => {
+    if (state !== "play") { reset(); return; }              // tap to restart
+    pointerMove(e);
+    ball.stuck = false;                                      // tap to launch
+  });
+
+  // Keyboard: arrows / A-D to move, space to launch or restart.
+  addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "a") keyLeft = true;
+    if (e.key === "ArrowRight" || e.key === "d") keyRight = true;
+    if (e.key === " ") {
+      if (state !== "play") reset(); else ball.stuck = false;
+      e.preventDefault();
+    }
+  });
+  addEventListener("keyup", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "a") keyLeft = false;
+    if (e.key === "ArrowRight" || e.key === "d") keyRight = false;
+  });
+
+  // --- Geometry helpers (normalized -> layout in the grid region) -----------
+  // Blocks live in the top ~45% of the height with small margins.
+  const GRID = { x0: 0.06, x1: 0.94, y0: 0.08, y1: 0.42 };
+  function blockRect(b) {
+    const gw = (GRID.x1 - GRID.x0) / COLS;
+    const gh = (GRID.y1 - GRID.y0) / ROWS;
+    return {
+      x: GRID.x0 + b.c * gw + gw * 0.06,
+      y: GRID.y0 + b.r * gh + gh * 0.10,
+      w: gw * 0.88,
+      h: gh * 0.80,
+    };
+  }
+
+  // --- Update ---------------------------------------------------------------
+  let last = performance.now();
+  function update(dt) {
+    if (state !== "play") return;
+
+    // Keyboard paddle movement (speed in normalized units / second).
+    const pSpeed = 1.3 * dt;
+    if (keyLeft)  paddle.x -= pSpeed;
+    if (keyRight) paddle.x += pSpeed;
+    paddle.x = Math.min(1 - paddle.w / 2, Math.max(paddle.w / 2, paddle.x));
+
+    if (ball.stuck) { ball.x = paddle.x; ball.y = 0.78; return; }
+
+    // Integrate ball motion.
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+
+    // Ball radius is relative to the SHORTER side so it never distorts.
+    const r = BALL_R;
+
+    // Walls (left/right/top) bounce; expressed in normalized X with aspect fix.
+    const rx = r * (H / W);                          // horizontal radius in X-units
+    if (ball.x < rx)      { ball.x = rx;     ball.vx = Math.abs(ball.vx); }
+    if (ball.x > 1 - rx)  { ball.x = 1 - rx; ball.vx = -Math.abs(ball.vx); }
+    if (ball.y < r)       { ball.y = r;      ball.vy = Math.abs(ball.vy); }
+
+    // Paddle collision (paddle sits near the bottom).
+    const py = 0.92, ph = PADDLE_H;
+    if (ball.y > py - r && ball.y < py + ph &&
+        Math.abs(ball.x - paddle.x) < paddle.w / 2 + rx && ball.vy > 0) {
+      ball.vy = -Math.abs(ball.vy);
+      // Steer based on where it hits the paddle for skillful play.
+      ball.vx = (ball.x - paddle.x) / (paddle.w / 2) * 0.45;
+    }
+
+    // Fell below the floor -> lose a life.
+    if (ball.y > 1 + r) {
+      lives--;
+      if (lives <= 0) { state = "over"; return; }
+      ball.stuck = true; ball.vx = 0.28; ball.vy = -0.45;
+    }
+
+    // Block collisions (axis-aligned, normalized space).
+    for (const b of blocks) {
+      if (!b.alive) continue;
+      const q = blockRect(b);
+      if (ball.x > q.x - rx && ball.x < q.x + q.w + rx &&
+          ball.y > q.y - r  && ball.y < q.y + q.h + r) {
+        b.alive = false;
+        score += 10;
+        // Bounce vertically (simple + reliable for a small grid).
+        ball.vy = -ball.vy;
+        break;
+      }
+    }
+
+    if (blocks.every((b) => !b.alive)) state = "win";
+  }
+
+  // --- Render ---------------------------------------------------------------
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#14110f";
+    ctx.fillRect(0, 0, W, H);
+
+    const r = BALL_R * Math.min(W, H);              // ball radius in CSS px
+
+    // Blocks — green primary palette, slight per-row hue shift.
+    for (const b of blocks) {
+      if (!b.alive) continue;
+      const q = blockRect(b);
+      ctx.fillStyle = ["#5fd35f", "#46b94a", "#7a4fd1", "#3fa845"][b.r % 4];
+      ctx.fillRect(q.x * W, q.y * H, q.w * W, q.h * H);
+    }
+
+    // Paddle.
+    ctx.fillStyle = "#efe8dd";
+    ctx.fillRect((paddle.x - paddle.w / 2) * W, 0.92 * H, paddle.w * W, PADDLE_H * H);
+
+    // Ball.
+    ctx.fillStyle = "#ffd23f";
+    ctx.beginPath();
+    ctx.arc(ball.x * W, ball.y * H, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // HUD — font size scales with canvas so it reads at any size.
+    const fs = Math.max(12, Math.min(W, H) * 0.04);
+    ctx.fillStyle = "#efe8dd";
+    ctx.font = `${fs}px system-ui, sans-serif`;
+    ctx.textBaseline = "top";
+    ctx.fillText(`Score ${score}`, W * 0.04, H * 0.02);
+    ctx.textAlign = "right";
+    ctx.fillText(`Lives ${lives}`, W * 0.96, H * 0.02);
+    ctx.textAlign = "left";
+
+    // Center prompts / end states.
+    ctx.textAlign = "center";
+    if (ball.stuck && state === "play") {
+      ctx.fillText("Tap / Space to launch", W / 2, H * 0.6);
+    } else if (state === "win" || state === "over") {
+      ctx.font = `${fs * 1.6}px system-ui, sans-serif`;
+      ctx.fillStyle = state === "win" ? "#5fd35f" : "#ff6b6b";
+      ctx.fillText(state === "win" ? "You cleared it!" : "Game over", W / 2, H * 0.45);
+      ctx.font = `${fs}px system-ui, sans-serif`;
+      ctx.fillStyle = "#efe8dd";
+      ctx.fillText(`Score ${score} — tap / Space to play again`, W / 2, H * 0.55);
+    }
+    ctx.textAlign = "left";
+  }
+
+  // --- Main loop ------------------------------------------------------------
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);    // clamp big gaps
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

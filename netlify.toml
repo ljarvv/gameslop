@@ -1,0 +1,11 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# SPA fallback → the NEUTRAL shell (not the prerendered home index.html, whose
+# canonical/OG would be wrongly applied to fallback routes like /@profiles).
+# Prerendered files (/, /faq, /g/*, /tag/*) win by static-file precedence.
+[[redirects]]
+  from = "/*"
+  to = "/shell.html"
+  status = 200

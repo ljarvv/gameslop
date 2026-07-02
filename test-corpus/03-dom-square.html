@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Slop Match</title>
+<style>
+  /* ---- Design: dim grimy arcade. DOM-only, square-ish content shape ---- */
+  :root{
+    --bg:#16151a; --panel:#211f28; --edge:#34313f;
+    --ink:#ece7f5; --dim:#9a93ad;
+    --green:#54e07a; --green-d:#1e6b38;
+    --cursed:#9b6cff; /* secondary accent only */
+    --card:#2c2935; --face:#34313f;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%}
+  body{
+    background:radial-gradient(120% 120% at 50% -10%, #1d1b24, var(--bg));
+    color:var(--ink);
+    font-family:Inter,system-ui,Segoe UI,Roboto,sans-serif;
+    display:flex; align-items:center; justify-content:center;
+    /* a little breathing room; the game itself is squarish */
+    padding:12px;
+  }
+  /* The whole game is a roughly 1:1 column: header / grid / footer */
+  .game{
+    width:min(94vw, 94vh, 460px);
+    display:flex; flex-direction:column; gap:12px;
+  }
+  header.bar{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--panel); border:1px solid var(--edge);
+    border-radius:14px; padding:10px 14px;
+  }
+  .title{
+    font-family:"Bricolage Grotesque",Inter,sans-serif;
+    font-weight:800; font-size:clamp(18px,5vw,24px); letter-spacing:.3px;
+  }
+  .title .pop{color:var(--green)}
+  .stat{font-size:13px; color:var(--dim); text-align:right; line-height:1.3}
+  .stat b{color:var(--ink); font-variant-numeric:tabular-nums}
+
+  /* Central game grid — square cells via aspect-ratio */
+  .grid{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:10px;
+  }
+  .card{
+    position:relative; aspect-ratio:1/1; border:none; padding:0;
+    background:transparent; cursor:pointer; perspective:600px;
+  }
+  .inner{
+    position:absolute; inset:0; border-radius:12px;
+    transition:transform .35s ease; transform-style:preserve-3d;
+  }
+  .card.flipped .inner,.card.matched .inner{transform:rotateY(180deg)}
+  .side{
+    position:absolute; inset:0; border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:clamp(22px,8vw,40px); backface-visibility:hidden;
+    border:1px solid var(--edge); user-select:none;
+  }
+  .back{
+    background:linear-gradient(145deg,var(--card),#262330);
+    color:var(--cursed); font-weight:800;
+  }
+  .front{
+    background:var(--face); transform:rotateY(180deg);
+  }
+  .card.matched .front{
+    background:linear-gradient(145deg,var(--green-d),#1a4f2b);
+    border-color:var(--green);
+  }
+  .card:disabled{cursor:default}
+  .card:focus-visible .inner{outline:2px solid var(--green); outline-offset:2px; border-radius:12px}
+
+  /* Footer controls + score */
+  footer.bar{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--panel); border:1px solid var(--edge);
+    border-radius:14px; padding:10px 14px; gap:10px;
+  }
+  .score{font-size:14px; color:var(--dim)}
+  .score b{color:var(--green); font-size:20px; font-variant-numeric:tabular-nums}
+  button.act{
+    font:inherit; font-weight:700; color:#0c1a10;
+    background:var(--green); border:1px solid var(--green);
+    padding:9px 16px; border-radius:10px; cursor:pointer;
+    transition:transform .08s ease, filter .12s ease;
+  }
+  button.act:hover{filter:brightness(1.08)}
+  button.act:active{transform:translateY(1px) scale(.98)}
+
+  /* Win banner overlays the grid */
+  .win{
+    position:absolute; inset:0; border-radius:12px;
+    background:rgba(16,15,20,.86); backdrop-filter:blur(2px);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:6px; text-align:center;
+  }
+  .win h2{margin:0; font-family:"Bricolage Grotesque",Inter,sans-serif; color:var(--green); font-size:28px}
+  .win p{margin:0; color:var(--dim)}
+  .gridwrap{position:relative}
+</style>
+</head>
+<body>
+  <main class="game" aria-label="Memory match game">
+    <header class="bar">
+      <div class="title">Slop<span class="pop">Match</span></div>
+      <div class="stat">Moves <b id="moves">0</b><br>Time <b id="time">0s</b></div>
+    </header>
+
+    <div class="gridwrap">
+      <div class="grid" id="grid" role="grid" aria-label="Card grid"></div>
+      <div class="win" id="win" hidden>
+        <h2>Cleared!</h2>
+        <p id="wintext"></p>
+        <button class="act" id="winPlay" type="button">Play again</button>
+      </div>
+    </div>
+
+    <footer class="bar">
+      <div class="score">Pairs <b id="pairs">0</b>/8</div>
+      <button class="act" id="reset" type="button">New game</button>
+    </footer>
+  </main>
+
+<script>
+(() => {
+  "use strict";
+  // ---- Game state (all in memory — no storage APIs) ----
+  const SYMBOLS = ["🍔","🍟","🎮","👾","🕹️","🍕","🥤","🌮"]; // 8 pairs => 4x4
+  const gridEl = document.getElementById("grid");
+  const movesEl = document.getElementById("moves");
+  const pairsEl = document.getElementById("pairs");
+  const timeEl  = document.getElementById("time");
+  const winEl   = document.getElementById("win");
+  const winText = document.getElementById("wintext");
+
+  let first = null;      // first flipped card element
+  let lock = false;      // input lock during compare animation
+  let moves = 0, pairs = 0;
+  let startTime = 0, timer = null, started = false;
+
+  // Fisher–Yates shuffle
+  function shuffle(a){
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]] = [a[j],a[i]];
+    }
+    return a;
+  }
+
+  function tick(){
+    const s = Math.floor((Date.now()-startTime)/1000);
+    timeEl.textContent = s + "s";
+  }
+
+  function build(){
+    // Reset state
+    clearInterval(timer); started = false; startTime = 0;
+    first = null; lock = false; moves = 0; pairs = 0;
+    movesEl.textContent = "0"; pairsEl.textContent = "0"; timeEl.textContent = "0s";
+    winEl.hidden = true;
+    gridEl.innerHTML = "";
+
+    const deck = shuffle([...SYMBOLS, ...SYMBOLS]);
+    deck.forEach((sym, i) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "card";
+      card.setAttribute("role","gridcell");
+      card.setAttribute("aria-label","Hidden card");
+      card.dataset.sym = sym;
+      card.innerHTML =
+        '<div class="inner">' +
+          '<div class="side back">?</div>' +
+          '<div class="side front">'+sym+'</div>' +
+        '</div>';
+      card.addEventListener("click", () => flip(card));
+      gridEl.appendChild(card);
+    });
+  }
+
+  function flip(card){
+    // Ignore clicks while comparing, on already-open or matched cards
+    if(lock || card === first) return;
+    if(card.classList.contains("flipped") || card.classList.contains("matched")) return;
+
+    // Start the timer on first interaction (no autoplay, user-initiated)
+    if(!started){ started = true; startTime = Date.now(); timer = setInterval(tick,250); }
+
+    card.classList.add("flipped");
+    card.setAttribute("aria-label","Card "+card.dataset.sym);
+
+    if(!first){ first = card; return; }
+
+    // Second card flipped — count a move and compare
+    moves++; movesEl.textContent = moves;
+    const a = first, b = card;
+
+    if(a.dataset.sym === b.dataset.sym){
+      // Match!
+      a.classList.add("matched"); b.classList.add("matched");
+      a.disabled = true; b.disabled = true;
+      first = null;
+      pairs++; pairsEl.textContent = pairs;
+      if(pairs === SYMBOLS.length) win();
+    } else {
+      // No match — briefly show, then flip both back
+      lock = true;
+      setTimeout(() => {
+        a.classList.remove("flipped"); b.classList.remove("flipped");
+        a.setAttribute("aria-label","Hidden card");
+        b.setAttribute("aria-label","Hidden card");
+        first = null; lock = false;
+      }, 750);
+    }
+  }
+
+  function win(){
+    clearInterval(timer);
+    const s = Math.floor((Date.now()-startTime)/1000);
+    winText.textContent = "All 8 pairs in "+moves+" moves, "+s+"s.";
+    winEl.hidden = false;
+  }
+
+  // Controls
+  document.getElementById("reset").addEventListener("click", build);
+  document.getElementById("winPlay").addEventListener("click", build);
+
+  // Keyboard: arrow keys move focus across the grid; Enter/Space flips (native button)
+  gridEl.addEventListener("keydown", (e) => {
+    const cards = [...gridEl.querySelectorAll(".card")];
+    const idx = cards.indexOf(document.activeElement);
+    if(idx === -1) return;
+    let next = -1;
+    if(e.key === "ArrowRight") next = idx + 1;
+    else if(e.key === "ArrowLeft") next = idx - 1;
+    else if(e.key === "ArrowDown") next = idx + 4;
+    else if(e.key === "ArrowUp") next = idx - 4;
+    if(next >= 0 && next < cards.length){ e.preventDefault(); cards[next].focus(); }
+  });
+
+  build(); // initial deal
+})();
+</script>
+</body>
+</html>
